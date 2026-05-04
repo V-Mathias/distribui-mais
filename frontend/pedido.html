@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Revisar Pedido</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-logo">
+      <img src="assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <nav class="header-nav">
+      <a href="catalogo.html">📦 Catálogo</a>
+      <a href="historico.html">📋 Meus Pedidos</a>
+    </nav>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="container" style="max-width:800px">
+    <h1 class="page-title">Revisar Pedido</h1>
+
+    <!-- Loading inicial -->
+    <div id="loading-perfil" class="loading-wrapper">
+      <div class="spinner"></div>
+      <span>Carregando...</span>
+    </div>
+
+    <!-- Conteúdo do pedido -->
+    <div id="conteudo-pedido" class="hidden">
+
+      <!-- Itens do pedido -->
+      <div class="card mb-2">
+        <div class="card-header">
+          <span class="card-titulo">📦 Itens do Pedido</span>
+          <a href="catalogo.html" class="btn btn-ghost btn-sm">← Voltar ao catálogo</a>
+        </div>
+        <div id="lista-itens-pedido"></div>
+      </div>
+
+      <!-- Resumo financeiro -->
+      <div class="card mb-2">
+        <div class="card-header">
+          <span class="card-titulo">💰 Resumo do Pedido</span>
+        </div>
+        <div id="resumo-financeiro"></div>
+      </div>
+
+      <!-- Forma de pagamento -->
+      <div class="card mb-2">
+        <div class="card-header">
+          <span class="card-titulo">💳 Forma de Pagamento</span>
+        </div>
+        <div id="selecao-pagamento"></div>
+
+        <!-- Info PIX -->
+        <div id="info-pix" class="hidden" style="margin-top:1rem;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:var(--radius-sm);padding:1rem">
+          <div style="font-weight:700;color:var(--verde);margin-bottom:0.5rem">🔑 Dados para pagamento PIX</div>
+          <div style="font-size:1.05rem;font-weight:700;letter-spacing:0.03em;margin-bottom:0.4rem">reidokit@yahoo.com.br</div>
+          <div style="font-size:0.82rem;color:var(--cinza-medio)">Realize o pagamento e envie o comprovante pelo WhatsApp após confirmar o pedido.</div>
+        </div>
+
+        <!-- Info Cartão -->
+        <div id="info-cartao" class="hidden" style="margin-top:1rem;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3);border-radius:var(--radius-sm);padding:1rem">
+          <div style="font-weight:700;color:#3b82f6;margin-bottom:0.5rem">💳 Pagamento com Cartão de Crédito</div>
+          <div style="font-size:0.88rem;color:var(--cinza-medio);margin-bottom:0.75rem">Para pagamento com cartão, finalize o pedido e nossa atendente enviará o link de pagamento via WhatsApp.</div>
+          <a href="https://wa.me/5511966697771" target="_blank" class="btn btn-primary btn-sm" style="background:#25d366;border-color:#25d366">
+            💬 Falar com atendente no WhatsApp ↗
+          </a>
+        </div>
+      </div>
+
+      <!-- Entrega ou Retirada -->
+      <div class="card mb-2">
+        <div class="card-header">
+          <span class="card-titulo">🚚 Entrega ou Retirada</span>
+        </div>
+
+        <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
+          <label style="flex:1;min-width:180px;cursor:pointer">
+            <input type="radio" name="tipo-entrega" value="entrega" id="radio-entrega" style="display:none">
+            <div class="opcao-entrega" id="box-entrega" style="border:2px solid rgba(255,255,255,0.1);border-radius:var(--radius-sm);padding:0.875rem;transition:border-color 0.2s">
+              <div style="font-weight:700;font-size:1rem;margin-bottom:0.25rem">🚚 Entrega</div>
+              <div style="font-size:0.82rem;color:var(--cinza-medio)">Receba em seu endereço</div>
+            </div>
+          </label>
+          <label style="flex:1;min-width:180px;cursor:pointer">
+            <input type="radio" name="tipo-entrega" value="retirada" id="radio-retirada" style="display:none">
+            <div class="opcao-entrega" id="box-retirada" style="border:2px solid rgba(255,255,255,0.1);border-radius:var(--radius-sm);padding:0.875rem;transition:border-color 0.2s">
+              <div style="font-weight:700;font-size:1rem;margin-bottom:0.25rem">🏪 Retirada</div>
+              <div style="font-size:0.82rem;color:var(--cinza-medio)">Retire na loja</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Info entrega -->
+        <div id="info-entrega" class="hidden">
+          <div style="background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.2);border-radius:var(--radius-sm);padding:0.75rem;margin-bottom:0.75rem;font-size:0.85rem;color:var(--cinza-medio)">
+            📅 Pedidos realizados até as <strong style="color:var(--laranja)">15h</strong> são entregues no <strong>próximo dia útil</strong>.
+          </div>
+          <label class="form-label">Endereço completo para entrega <span class="obrigatorio">*</span></label>
+          <textarea id="campo-endereco" class="form-control" rows="2" placeholder="Rua, número, bairro, cidade, CEP..."></textarea>
+        </div>
+
+        <!-- Info retirada -->
+        <div id="info-retirada" class="hidden">
+          <div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:var(--radius-sm);padding:0.75rem;margin-bottom:0.75rem;font-size:0.85rem;color:var(--cinza-medio)">
+            🗓️ A retirada deve ser agendada com nossa equipe. Após confirmar o pedido, entre em contato pelo WhatsApp para agendar.
+          </div>
+          <a href="https://wa.me/5511966697771" target="_blank" class="btn btn-ghost btn-sm" style="border-color:#25d366;color:#25d366">
+            💬 Agendar retirada no WhatsApp ↗
+          </a>
+        </div>
+      </div>
+
+      <!-- Observações -->
+      <div class="card mb-2">
+        <div class="card-header">
+          <span class="card-titulo">📝 Observações (opcional)</span>
+        </div>
+        <textarea id="observacoes" class="form-control" placeholder="Alguma instrução especial para este pedido?" rows="3"></textarea>
+      </div>
+
+      <!-- Botão de confirmação -->
+      <div style="display:flex;gap:1rem;flex-wrap:wrap">
+        <a href="catalogo.html" class="btn btn-ghost">← Continuar comprando</a>
+        <button id="btn-confirmar-pedido" class="btn btn-primary btn-lg" style="flex:1" onclick="confirmarPedido()">
+          ✅ Confirmar Pedido
+        </button>
+      </div>
+    </div>
+
+    <!-- Tela de sucesso -->
+    <div id="pedido-enviado" class="hidden" style="text-align:center;padding:2rem 1rem">
+      <div style="font-size:4rem;margin-bottom:1rem">✅</div>
+      <h2 style="font-size:1.6rem;font-weight:800;color:var(--verde);margin-bottom:0.5rem">Pedido Enviado!</h2>
+      <p style="color:var(--cinza-medio);margin-bottom:0.5rem">
+        Seu pedido foi registrado com sucesso e está sendo processado.
+      </p>
+      <p id="numero-pedido-enviado" style="color:var(--cinza-claro);margin-bottom:1.5rem"></p>
+
+      <!-- Botão WhatsApp obrigatório -->
+      <div style="background:rgba(37,211,102,0.08);border:2px solid #25d366;border-radius:var(--radius);padding:1.25rem;margin-bottom:1.5rem">
+        <div style="font-weight:700;font-size:1rem;margin-bottom:0.5rem">📲 Envie seu pedido pelo WhatsApp</div>
+        <div style="font-size:0.85rem;color:var(--cinza-medio);margin-bottom:1rem">Confirme seu pedido enviando os detalhes para nossa equipe via WhatsApp.</div>
+        <a id="btn-whatsapp" href="#" target="_blank" class="btn btn-lg" style="background:#25d366;border-color:#25d366;color:#fff;display:inline-flex;align-items:center;gap:0.5rem;font-size:1rem">
+          💬 Enviar pedido pelo WhatsApp ↗
+        </a>
+      </div>
+
+      <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap">
+        <a href="historico.html" class="btn btn-outline">📋 Ver Meus Pedidos</a>
+        <a href="catalogo.html" class="btn btn-primary">🛒 Fazer Novo Pedido</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/carrinho.js"></script>
+  <script>
+    if (!exigirLogin()) { throw new Error('Não autorizado'); }
+    if (isAdmin() || isFuncionario()) { window.location.href = '/admin/dashboard.html'; }
+
+    inicializarHeader();
+
+    const usuario = getUsuario();
+    const itens = getCarrinho();
+
+    if (itens.length === 0) {
+      toast('Seu carrinho está vazio.', 'aviso');
+      setTimeout(() => { window.location.href = '/catalogo.html'; }, 1500);
+    }
+
+    // Formas liberadas carregadas do perfil
+    let formasLiberadas = [];
+    let formaSelecionada = null;
+    let tipoEntregaSelecionado = null;
+
+    // Carrega formas liberadas do perfil do cliente
+    async function inicializar() {
+      try {
+        const perfil = await apiGet('/auth/perfil');
+        const c = perfil.usuario;
+        const todasLiberadas = Array.isArray(c.formas_pagamento_liberadas) && c.formas_pagamento_liberadas.length > 0
+          ? c.formas_pagamento_liberadas
+          : (c.forma_pagamento ? [c.forma_pagamento] : []);
+
+        formasLiberadas = todasLiberadas;
+
+        // Seleciona a forma padrão se estiver nas liberadas
+        if (c.forma_pagamento && formasLiberadas.includes(c.forma_pagamento)) {
+          formaSelecionada = c.forma_pagamento;
+        } else if (formasLiberadas.length > 0) {
+          formaSelecionada = formasLiberadas[0];
+        }
+      } catch {
+        // Fallback para dados do localStorage
+        const fp = usuario?.formaPagamento;
+        formasLiberadas = fp ? [fp] : [];
+        formaSelecionada = fp || null;
+      }
+
+      document.getElementById('loading-perfil').classList.add('hidden');
+      document.getElementById('conteudo-pedido').classList.remove('hidden');
+
+      renderizarItens();
+      renderizarPagamento();
+      atualizarResumo();
+      configurarEntrega();
+    }
+
+    // Calcula previsão de entrega (próximo dia útil)
+    function calcularPrevisaoEntrega() {
+      const horaBRT = parseInt(new Date().toLocaleString('pt-BR', {
+        timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false
+      }));
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+      const d = new Date(hoje);
+      d.setDate(d.getDate() + (horaBRT < 15 ? 1 : 2));
+      while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+      return d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function calcularTotaisComForma(forma) {
+      const desconto = getFormaPagamento(forma)?.desconto || 0;
+      const subtotal = itens.reduce((s, i) => s + i.precoUnitario * i.quantidade, 0);
+      const valorDesconto = parseFloat((subtotal * desconto / 100).toFixed(2));
+      const total = parseFloat((subtotal - valorDesconto).toFixed(2));
+      return { subtotal, valorDesconto, total, desconto };
+    }
+
+    function renderizarItens() {
+      const el = document.getElementById('lista-itens-pedido');
+      el.innerHTML = itens.map(item => `
+        <div style="display:flex;align-items:center;gap:1rem;padding:0.85rem 0;border-bottom:1px solid rgba(255,255,255,0.05)">
+          ${item.foto
+            ? `<img src="${item.foto}" alt="${item.nome}" style="width:56px;height:56px;object-fit:cover;border-radius:var(--radius-sm)" onerror="this.style.display='none'">`
+            : `<div style="width:56px;height:56px;background:var(--bg-input);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro)">📦</div>`
+          }
+          <div style="flex:1">
+            <div style="font-weight:600">${item.nome}</div>
+            ${item.codigo ? `<div style="font-size:0.78rem;color:var(--cinza-escuro)">Cód: ${item.codigo}</div>` : ''}
+            <div style="font-size:0.85rem;color:var(--cinza-medio)">${item.quantidade} × ${formatarDinheiro(item.precoUnitario)}</div>
+          </div>
+          <div style="font-weight:700;color:var(--verde)">${formatarDinheiro(item.precoUnitario * item.quantidade)}</div>
+        </div>
+      `).join('') + `<div style="text-align:right;padding-top:0.5rem;font-size:0.85rem;color:var(--cinza-medio)">${itens.length} produto${itens.length !== 1 ? 's' : ''}</div>`;
+    }
+
+    function atualizarResumo() {
+      const el = document.getElementById('resumo-financeiro');
+      const totais = calcularTotaisComForma(formaSelecionada);
+      const forma = getFormaPagamento(formaSelecionada);
+
+      let html = `<div style="display:flex;flex-direction:column;gap:0.4rem">`;
+      html += `<div class="carrinho-linha"><span>Subtotal</span><span>${formatarDinheiro(totais.subtotal)}</span></div>`;
+      if (totais.desconto > 0) {
+        html += `<div class="carrinho-linha" style="color:var(--verde)"><span>Desconto ${forma.label} (${totais.desconto}%)</span><span>− ${formatarDinheiro(totais.valorDesconto)}</span></div>`;
+      }
+      html += `<div class="carrinho-total-final"><span>Total do Pedido</span><span style="color:var(--verde)">${formatarDinheiro(totais.total)}</span></div>`;
+      html += `</div>`;
+      el.innerHTML = html;
+    }
+
+    function renderizarPagamento() {
+      const el = document.getElementById('selecao-pagamento');
+      if (formasLiberadas.length === 0) {
+        el.innerHTML = `<p style="color:var(--cinza-medio);font-size:0.88rem">Nenhuma forma de pagamento configurada. Entre em contato com o administrador.</p>`;
+        return;
+      }
+
+      el.innerHTML = formasLiberadas.map(v => {
+        const fp = getFormaPagamento(v);
+        const ativo = v === formaSelecionada;
+        return `<label style="display:block;cursor:pointer;margin-bottom:0.5rem">
+          <input type="radio" name="forma-pagamento" value="${v}" ${ativo ? 'checked' : ''} style="display:none" onchange="selecionarForma('${v}')">
+          <div id="fp-box-${v}" style="border:2px solid ${ativo ? 'var(--verde)' : 'rgba(255,255,255,0.1)'};border-radius:var(--radius-sm);padding:0.75rem 1rem;display:flex;justify-content:space-between;align-items:center;transition:border-color 0.2s">
+            <div>
+              <div style="font-weight:700">${fp.label}</div>
+              ${fp.desconto > 0 ? `<div style="font-size:0.78rem;color:var(--verde)">${fp.desconto}% de desconto</div>` : ''}
+            </div>
+            <div style="width:20px;height:20px;border-radius:50%;border:2px solid ${ativo ? 'var(--verde)' : 'rgba(255,255,255,0.2)'};background:${ativo ? 'var(--verde)' : 'transparent'};display:flex;align-items:center;justify-content:center">
+              ${ativo ? `<div style="width:8px;height:8px;border-radius:50%;background:#fff"></div>` : ''}
+            </div>
+          </div>
+        </label>`;
+      }).join('');
+    }
+
+    function selecionarForma(valor) {
+      formaSelecionada = valor;
+      // Atualiza visual das boxes
+      formasLiberadas.forEach(v => {
+        const box = document.getElementById(`fp-box-${v}`);
+        if (!box) return;
+        const ativo = v === valor;
+        box.style.borderColor = ativo ? 'var(--verde)' : 'rgba(255,255,255,0.1)';
+        const dot = box.lastElementChild;
+        if (dot) {
+          dot.style.borderColor = ativo ? 'var(--verde)' : 'rgba(255,255,255,0.2)';
+          dot.style.background = ativo ? 'var(--verde)' : 'transparent';
+          dot.innerHTML = ativo ? `<div style="width:8px;height:8px;border-radius:50%;background:#fff"></div>` : '';
+        }
+      });
+
+      // Mostra/esconde info PIX e Cartão
+      document.getElementById('info-pix').classList.toggle('hidden', valor !== 'a_vista');
+      document.getElementById('info-cartao').classList.toggle('hidden', valor !== 'condicoes_especiais');
+
+      atualizarResumo();
+    }
+
+    function configurarEntrega() {
+      document.querySelectorAll('input[name="tipo-entrega"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+          tipoEntregaSelecionado = this.value;
+          atualizarVisualEntrega();
+        });
+      });
+    }
+
+    function atualizarVisualEntrega() {
+      const boxEntrega = document.getElementById('box-entrega');
+      const boxRetirada = document.getElementById('box-retirada');
+      const infoEntrega = document.getElementById('info-entrega');
+      const infoRetirada = document.getElementById('info-retirada');
+
+      boxEntrega.style.borderColor = tipoEntregaSelecionado === 'entrega' ? 'var(--laranja)' : 'rgba(255,255,255,0.1)';
+      boxRetirada.style.borderColor = tipoEntregaSelecionado === 'retirada' ? 'var(--laranja)' : 'rgba(255,255,255,0.1)';
+
+      infoEntrega.classList.toggle('hidden', tipoEntregaSelecionado !== 'entrega');
+      infoRetirada.classList.toggle('hidden', tipoEntregaSelecionado !== 'retirada');
+    }
+
+    // Confirma e envia o pedido
+    async function confirmarPedido() {
+      if (!formaSelecionada) {
+        toast('Selecione uma forma de pagamento.', 'aviso');
+        return;
+      }
+      if (!tipoEntregaSelecionado) {
+        toast('Selecione entrega ou retirada.', 'aviso');
+        return;
+      }
+      if (tipoEntregaSelecionado === 'entrega' && !document.getElementById('campo-endereco').value.trim()) {
+        toast('Informe o endereço de entrega.', 'aviso');
+        document.getElementById('campo-endereco').focus();
+        return;
+      }
+
+      const btn = document.getElementById('btn-confirmar-pedido');
+      btn.disabled = true;
+      btn.textContent = 'Enviando pedido...';
+
+      // Guarda cópia dos itens antes de limpar o carrinho
+      const itensParaWhatsApp = [...itens];
+
+      try {
+        const payload = {
+          itens: itens.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade })),
+          observacoes: document.getElementById('observacoes').value || null,
+          formaPagamento: formaSelecionada,
+          tipoEntrega: tipoEntregaSelecionado,
+          enderecoEntrega: tipoEntregaSelecionado === 'entrega'
+            ? document.getElementById('campo-endereco').value.trim()
+            : null
+        };
+
+        const resposta = await apiPost('/pedidos', payload);
+        const p = resposta.pedido;
+
+        limparCarrinho();
+        document.getElementById('conteudo-pedido').classList.add('hidden');
+        document.getElementById('pedido-enviado').classList.remove('hidden');
+
+        const numEl = document.getElementById('numero-pedido-enviado');
+        numEl.textContent = `Pedido #${p.id} — Total: ${formatarDinheiro(p.total)}`;
+
+        // Monta link do WhatsApp
+        document.getElementById('btn-whatsapp').href = montarLinkWhatsApp(p, itensParaWhatsApp);
+
+      } catch (erro) {
+        toast(erro.message, 'erro');
+        btn.disabled = false;
+        btn.textContent = '✅ Confirmar Pedido';
+      }
+    }
+
+    function montarLinkWhatsApp(pedido, itensList) {
+      const u = getUsuario();
+      const forma = getFormaPagamento(pedido.formaPagamento);
+      const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+      let msg = `Olá! Segue meu pedido:\n\n`;
+      msg += `*Pedido #${pedido.id}*\n`;
+      msg += `*Cliente:* ${u.nome}\n`;
+      msg += `*CPF/CNPJ:* ${formatarCpfCnpj(u.cpfCnpj || '')}\n`;
+      msg += `*Data:* ${agora}\n\n`;
+      msg += `*Itens:*\n`;
+
+      itensList.forEach(i => {
+        msg += `- ${i.nome} (${i.quantidade}×) — ${formatarDinheiro(i.precoUnitario * i.quantidade)}\n`;
+      });
+
+      msg += `\n*Subtotal:* ${formatarDinheiro(pedido.subtotal)}`;
+      if (pedido.descontoPercentual > 0) {
+        msg += `\n*Desconto ${forma.label} (${pedido.descontoPercentual}%):* − ${formatarDinheiro(pedido.subtotal - pedido.total)}`;
+      }
+      msg += `\n*Total:* ${formatarDinheiro(pedido.total)}\n`;
+      msg += `\n*Forma de pagamento:* ${forma.label}\n`;
+
+      if (pedido.tipoEntrega === 'entrega') {
+        const previsao = calcularPrevisaoEntrega();
+        msg += `\n*Entrega/Retirada:* Entrega`;
+        msg += `\n*Endereço:* ${pedido.enderecoEntrega}`;
+        msg += `\n*Previsão de entrega:* ${previsao}`;
+      } else {
+        msg += `\n*Entrega/Retirada:* Retirada`;
+        msg += `\nEntrarei em contato para agendar a retirada.`;
+      }
+
+      return `https://wa.me/5511966697771?text=${encodeURIComponent(msg)}`;
+    }
+
+    // Inicializa a página
+    selecionarForma(formaSelecionada || '');
+    inicializar();
+  </script>
+</body>
+</html>

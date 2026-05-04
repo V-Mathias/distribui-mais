@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pedido — Impressão</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 11px;
+      background: #fff;
+      color: #000;
+      width: 80mm;
+      padding: 4mm 3mm;
+    }
+
+    .centro { text-align: center; }
+    .bold { font-weight: bold; }
+    .linha { border-top: 1px dashed #000; margin: 4px 0; }
+    .linha-solida { border-top: 1px solid #000; margin: 4px 0; }
+    .row { display: flex; justify-content: space-between; margin: 2px 0; }
+    .row .dir { text-align: right; flex-shrink: 0; max-width: 50%; }
+    .row .esq { flex: 1; word-break: break-word; }
+
+    table { width: 100%; border-collapse: collapse; }
+    table th { font-weight: bold; border-bottom: 1px solid #000; padding: 2px 0; font-size: 10px; text-align: left; }
+    table td { padding: 2px 0; font-size: 10px; vertical-align: top; }
+    table td.num { text-align: right; white-space: nowrap; padding-left: 4px; }
+    .word-break { word-break: break-all; }
+
+    .btn-imprimir {
+      display: block;
+      margin: 10px auto;
+      padding: 8px 20px;
+      background: #1a1a2e;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn-imprimir:hover { background: #16213e; }
+    .tela-carregando { text-align: center; padding: 20px; font-family: sans-serif; }
+    .no-print { }
+
+    @media print {
+      body { width: 80mm; }
+      @page { margin: 2mm; size: 80mm auto; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="tela-carregando no-print" id="loading">Carregando pedido...</div>
+  <div id="conteudo" style="display:none">
+
+    <!-- Cabeçalho -->
+    <div class="centro bold" style="font-size:13px;letter-spacing:0.05em">REI DO KIT</div>
+    <div class="centro" style="font-size:9px;margin-top:1px">COMERCIO DE PRODUTOS ALIMENTICIOS LTDA</div>
+    <div class="centro" style="font-size:9px">CNPJ: 17.261.963/0001-41</div>
+    <div class="centro" style="font-size:9px">Tel: (11) 3974-2317</div>
+    <div class="centro" style="font-size:9px">Rua Loureiro de Apolo, 81</div>
+    <div class="centro" style="font-size:9px">Jd. Cidade Pirituba - São Paulo/SP</div>
+
+    <div class="linha-solida" style="margin:6px 0"></div>
+
+    <!-- Dados do pedido -->
+    <div class="row"><span class="esq bold">PEDIDO Nº</span><span class="dir bold" id="p-numero"></span></div>
+    <div class="row"><span class="esq">Data/Hora</span><span class="dir" id="p-data"></span></div>
+
+    <div class="linha"></div>
+
+    <!-- Dados do cliente -->
+    <div class="bold" style="margin-bottom:2px">CLIENTE</div>
+    <div id="p-cliente-nome" class="word-break"></div>
+    <div id="p-cliente-cpf"></div>
+    <div id="p-cliente-tel"></div>
+    <div id="p-cliente-end" class="word-break" style="font-size:10px"></div>
+
+    <div class="linha"></div>
+
+    <!-- Itens -->
+    <table>
+      <thead>
+        <tr>
+          <th>PRODUTO</th>
+          <th class="num" style="text-align:right">QTD</th>
+          <th class="num" style="text-align:right">UNIT</th>
+          <th class="num" style="text-align:right">TOTAL</th>
+        </tr>
+      </thead>
+      <tbody id="p-itens"></tbody>
+    </table>
+
+    <div class="linha"></div>
+
+    <!-- Totais -->
+    <div class="row"><span class="esq">Subtotal</span><span class="dir" id="p-subtotal"></span></div>
+    <div id="p-desconto-row" class="row" style="display:none"><span class="esq" id="p-desconto-label"></span><span class="dir" id="p-desconto-valor"></span></div>
+    <div class="linha-solida"></div>
+    <div class="row bold" style="font-size:13px"><span class="esq">TOTAL</span><span class="dir" id="p-total"></span></div>
+
+    <div class="linha"></div>
+
+    <!-- Pagamento e entrega -->
+    <div class="row"><span class="esq bold">Pagamento</span><span class="dir" id="p-pagamento"></span></div>
+    <div class="row"><span class="esq bold">Entrega</span><span class="dir" id="p-entrega"></span></div>
+    <div id="p-endereco-row" style="display:none;margin-top:2px">
+      <div class="bold">Endereço:</div>
+      <div id="p-endereco-val" class="word-break"></div>
+    </div>
+    <div id="p-pix-row" style="display:none;margin-top:4px;font-size:10px">
+      <div class="bold">Chave PIX:</div>
+      <div>reidokit@yahoo.com.br</div>
+      <div style="font-size:9px">Envie o comprovante pelo WhatsApp</div>
+    </div>
+
+    <div class="linha-solida" style="margin:6px 0"></div>
+
+    <!-- Rodapé -->
+    <div class="centro" style="font-size:9px;font-style:italic">O sabor que você confia,</div>
+    <div class="centro" style="font-size:9px;font-style:italic">no kit que você merece.</div>
+    <div class="linha" style="margin:4px 0"></div>
+    <div class="centro" style="font-size:9px">Impresso em: <span id="p-impressao"></span></div>
+
+    <!-- Botão imprimir (não aparece na impressão) -->
+    <div class="no-print" style="margin-top:12px;text-align:center">
+      <button class="btn-imprimir" onclick="window.print()">🖨️ Imprimir</button>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const pedidoId = params.get('id');
+
+    function fmt(v) { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0); }
+    function fmtData(d) {
+      if (!d) return '—';
+      return new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    function fmtCpf(v) {
+      const s = (v || '').replace(/\D/g, '');
+      if (s.length === 11) return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+      if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+      return v;
+    }
+
+    const FORMAS = {
+      a_vista:             'PIX',
+      antecipado_7:        'Boleto 7 dias',
+      antecipado_14:       'Boleto 14 dias',
+      prazo_21:            'Boleto 21 dias',
+      prazo_28:            'Boleto 28 dias',
+      condicoes_especiais: 'Cartão de crédito'
+    };
+
+    async function carregar() {
+      if (!pedidoId) {
+        document.getElementById('loading').textContent = 'ID do pedido não informado.';
+        return;
+      }
+
+      try {
+        const token = localStorage.getItem('distribui_token');
+        if (!token) {
+          document.getElementById('loading').textContent = 'Faça login para visualizar o pedido.';
+          return;
+        }
+
+        const resp = await fetch(`/api/pedidos/${pedidoId}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!resp.ok) throw new Error('Pedido não encontrado.');
+        const p = await resp.json();
+
+        document.getElementById('p-numero').textContent = `#${p.id}${p.numero_pedido ? ' / Bling: ' + p.numero_pedido : ''}`;
+        document.getElementById('p-data').textContent = fmtData(p.criado_em);
+        document.getElementById('p-cliente-nome').textContent = p.cliente_nome;
+        document.getElementById('p-cliente-cpf').textContent = `CPF/CNPJ: ${fmtCpf(p.cliente_cpf_cnpj)}`;
+        if (p.cliente_telefone) document.getElementById('p-cliente-tel').textContent = `Tel: ${p.cliente_telefone}`;
+        if (p.endereco_entrega) document.getElementById('p-cliente-end').textContent = p.endereco_entrega;
+
+        // Itens
+        const tbody = document.getElementById('p-itens');
+        (p.itens || []).forEach(i => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="word-break">${i.nome_produto}${i.codigo_produto ? '\n' + i.codigo_produto : ''}</td>
+            <td class="num">${i.quantidade}</td>
+            <td class="num">${fmt(i.preco_unitario)}</td>
+            <td class="num">${fmt(i.subtotal)}</td>`;
+          tbody.appendChild(tr);
+        });
+
+        // Totais
+        document.getElementById('p-subtotal').textContent = fmt(p.subtotal);
+        if (p.desconto_percentual > 0) {
+          document.getElementById('p-desconto-row').style.display = 'flex';
+          document.getElementById('p-desconto-label').textContent = `Desconto (${p.desconto_percentual}%)`;
+          document.getElementById('p-desconto-valor').textContent = `- ${fmt(p.subtotal - p.total)}`;
+        }
+        document.getElementById('p-total').textContent = fmt(p.total);
+
+        // Pagamento e entrega
+        document.getElementById('p-pagamento').textContent = FORMAS[p.forma_pagamento] || p.forma_pagamento;
+        document.getElementById('p-entrega').textContent = p.tipo_entrega === 'retirada' ? 'Retirada' : 'Entrega';
+
+        if (p.tipo_entrega !== 'retirada' && p.endereco_entrega) {
+          document.getElementById('p-endereco-row').style.display = 'block';
+          document.getElementById('p-endereco-val').textContent = p.endereco_entrega;
+        }
+        if (p.forma_pagamento === 'a_vista') {
+          document.getElementById('p-pix-row').style.display = 'block';
+        }
+
+        document.getElementById('p-impressao').textContent = new Date().toLocaleString('pt-BR', {
+          timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('conteudo').style.display = 'block';
+
+        // Dispara impressão automaticamente
+        setTimeout(() => window.print(), 400);
+      } catch(e) {
+        document.getElementById('loading').textContent = `Erro: ${e.message}`;
+      }
+    }
+
+    carregar();
+  </script>
+</body>
+</html>

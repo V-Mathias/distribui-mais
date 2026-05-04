@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Gestão de Clientes</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-logo">
+      <img src="../assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <span class="badge badge-laranja">Admin</span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout-admin">
+    <aside class="sidebar">
+      <div class="sidebar-secao">Principal</div>
+      <a href="dashboard.html" class="sidebar-link">📊 Dashboard</a>
+      <a href="pedidos.html" class="sidebar-link">📋 Pedidos</a>
+      <div class="sidebar-secao">Gestão</div>
+      <a href="clientes.html" class="sidebar-link ativo">👥 Clientes</a>
+      <a href="produtos.html" class="sidebar-link">📦 Produtos</a>
+      <div class="sidebar-secao">Produção</div>
+      <a href="producao.html" class="sidebar-link">🏭 Produção</a>
+    </aside>
+
+    <main class="admin-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem">
+        <h1 class="page-title" style="margin-bottom:0">Clientes</h1>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
+          <button class="btn btn-ghost" onclick="abrirModalImportar()">⬇️ Importar do Bling</button>
+          <button class="btn btn-primary" onclick="abrirModalCadastrar()">+ Novo Cliente</button>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div class="filtros-bar">
+        <div class="input-busca">
+          <input type="text" id="busca" class="form-control" placeholder="Buscar por nome ou CPF/CNPJ..." oninput="debounce()">
+        </div>
+        <select id="filtro-tipo" class="form-control" style="width:auto" onchange="carregarClientes()">
+          <option value="">Todos os tipos</option>
+        </select>
+        <select id="filtro-ativo" class="form-control" style="width:auto" onchange="carregarClientes()">
+          <option value="">Todos</option>
+          <option value="true">Ativos</option>
+          <option value="false">Inativos</option>
+        </select>
+      </div>
+
+      <div id="loading" class="loading-wrapper"><div class="spinner"></div></div>
+
+      <div class="table-wrapper hidden" id="tabela-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>CPF/CNPJ</th>
+              <th>Tipo</th>
+              <th>Pagamento</th>
+              <th>Status</th>
+              <th>Primeiro Acesso</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="vazio" class="estado-vazio hidden">
+        <div class="estado-vazio-icon">👥</div>
+        <h3>Nenhum cliente encontrado</h3>
+        <p>Cadastre clientes manualmente ou importe do Bling.</p>
+      </div>
+
+      <div id="paginacao" class="paginacao hidden"></div>
+    </main>
+  </div>
+
+  <!-- Modal: Cadastrar/Editar Cliente -->
+  <div id="modal-cliente" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-titulo" id="modal-cliente-titulo">Novo Cliente</h2>
+        <button class="btn-fechar-modal" onclick="fecharModalCliente()">✕</button>
+      </div>
+      <form id="form-cliente" onsubmit="salvarCliente(event)">
+        <input type="hidden" id="cliente-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Nome <span class="obrigatorio">*</span></label>
+            <input type="text" id="c-nome" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">CPF / CNPJ <span class="obrigatorio">*</span></label>
+            <input type="text" id="c-cpf-cnpj" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">E-mail</label>
+            <input type="email" id="c-email" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Telefone / WhatsApp</label>
+            <input type="text" id="c-telefone" class="form-control" placeholder="(00) 00000-0000">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Tipo de Cliente</label>
+            <input type="text" id="c-tipo" class="form-control" placeholder="Ex: Varejista">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Forma de Pagamento</label>
+            <select id="c-pagamento" class="form-control">
+              <option value="">Carregando...</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tabela de Preço (ID no Bling)</label>
+          <input type="number" id="c-tabela-id" class="form-control" placeholder="ID da tabela de preço no Bling">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Endereço</label>
+          <textarea id="c-endereco" class="form-control" rows="2" placeholder="Rua, número, bairro, cidade, CEP..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Formas de Pagamento Liberadas</label>
+          <div style="font-size:0.78rem;color:var(--cinza-escuro);margin-bottom:0.5rem">
+            Marque todas as formas que o cliente pode usar no checkout. Se nenhuma for marcada, o cliente usará apenas a forma padrão.
+          </div>
+          <div id="checkboxes-formas" style="display:flex;flex-direction:column;gap:0.35rem">
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" id="fp-a_vista" value="a_vista" class="fp-check" onclick="event.stopPropagation()">
+              <label for="fp-a_vista" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">PIX (5% desconto)</label>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" id="fp-antecipado_7" value="antecipado_7" class="fp-check" onclick="event.stopPropagation()">
+              <label for="fp-antecipado_7" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Boleto 7 dias (3% desconto)</label>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" id="fp-antecipado_14" value="antecipado_14" class="fp-check" onclick="event.stopPropagation()">
+              <label for="fp-antecipado_14" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Boleto 14 dias (2% desconto)</label>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" id="fp-prazo_21" value="prazo_21" class="fp-check" onclick="event.stopPropagation()">
+              <label for="fp-prazo_21" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Boleto 21 dias (sem desconto)</label>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" id="fp-prazo_28" value="prazo_28" class="fp-check" onclick="event.stopPropagation()">
+              <label for="fp-prazo_28" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Boleto 28 dias (sem desconto)</label>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" id="fp-condicoes_especiais" value="condicoes_especiais" class="fp-check" onclick="event.stopPropagation()">
+              <label for="fp-condicoes_especiais" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Cartão de crédito (via atendente)</label>
+            </div>
+          </div>
+        </div>
+        <div id="erro-cliente" class="form-error hidden"></div>
+        <div class="modal-acoes">
+          <button type="button" class="btn btn-ghost" onclick="fecharModalCliente()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Importar do Bling -->
+  <div id="modal-importar" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-titulo">⬇️ Importar Clientes do Bling</h2>
+        <button class="btn-fechar-modal" onclick="fecharModalImportar()">✕</button>
+      </div>
+
+      <div style="background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.3);border-radius:var(--radius-sm);padding:0.875rem;margin-bottom:1.25rem;font-size:0.85rem;color:var(--cinza-medio)">
+        Os clientes importados do Bling receberão uma <strong style="color:var(--laranja)">senha temporária</strong> gerada automaticamente.
+        Você deve enviar a senha para cada cliente via WhatsApp.
+      </div>
+
+      <form id="form-importar" onsubmit="executarImportacao(event)">
+        <div class="form-group">
+          <label class="form-label">Tipo de Cliente no Bling <span class="obrigatorio">*</span></label>
+          <input type="text" id="imp-tipo" class="form-control" placeholder="Ex: Varejista, Revendedor..." required>
+          <div style="font-size:0.78rem;color:var(--cinza-escuro);margin-top:0.3rem">
+            Deve ser exatamente o tipo cadastrado no Bling.
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Forma de Pagamento</label>
+            <select id="imp-pagamento" class="form-control">
+              <option value="">Carregando...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ID Tabela de Preço (Bling)</label>
+            <input type="number" id="imp-tabela-id" class="form-control" placeholder="ID da tabela">
+          </div>
+        </div>
+        <div id="erro-importar" class="form-error hidden"></div>
+        <div id="resultado-importar" class="hidden" style="margin-bottom:1rem"></div>
+        <div class="modal-acoes">
+          <button type="button" class="btn btn-ghost" onclick="fecharModalImportar()">Fechar</button>
+          <button type="submit" id="btn-importar" class="btn btn-primary">Importar Clientes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Senha Temporária -->
+  <div id="modal-senha" class="modal-overlay hidden">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header">
+        <h2 class="modal-titulo">🔑 Senha Temporária Gerada</h2>
+        <button class="btn-fechar-modal" onclick="fecharModalSenha()">✕</button>
+      </div>
+      <p style="color:var(--cinza-medio);font-size:0.88rem;margin-bottom:1.25rem">
+        Copie a senha abaixo e envie ao cliente via WhatsApp. O cliente deverá trocar a senha no primeiro acesso.
+      </p>
+      <div class="senha-temp-box">
+        <div class="senha-temp-valor" id="senha-temp-exibida">—</div>
+        <div class="senha-temp-aviso">Para: <span id="cliente-nome-senha"></span></div>
+      </div>
+      <div class="modal-acoes" style="margin-top:1.25rem">
+        <button class="btn btn-ghost" onclick="fecharModalSenha()">Fechar</button>
+        <button class="btn btn-primary" onclick="copiarSenha()">📋 Copiar Senha</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!exigirAdmin()) throw new Error('Não autorizado');
+    inicializarHeader();
+
+    let pagina = 1, totalPaginas = 1, timerBusca = null;
+
+    const FORMAS_PAGAMENTO_ESTATICAS = [
+      { id: 'a_vista',             descricao: 'PIX (5% desconto)' },
+      { id: 'antecipado_7',        descricao: 'Boleto 7 dias (3% desconto)' },
+      { id: 'antecipado_14',       descricao: 'Boleto 14 dias (2% desconto)' },
+      { id: 'prazo_21',            descricao: 'Boleto 21 dias' },
+      { id: 'prazo_28',            descricao: 'Boleto 28 dias' },
+      { id: 'condicoes_especiais', descricao: 'Condições especiais' }
+    ];
+
+    function carregarFormasPagamento() {
+      const html = `<option value="">Selecione...</option>` +
+        FORMAS_PAGAMENTO_ESTATICAS.map(f => `<option value="${f.id}">${f.descricao}</option>`).join('');
+      document.getElementById('c-pagamento').innerHTML = html;
+      document.getElementById('imp-pagamento').innerHTML = html;
+    }
+
+    carregarFormasPagamento();
+
+    function debounce() {
+      clearTimeout(timerBusca);
+      timerBusca = setTimeout(() => { pagina = 1; carregarClientes(); }, 400);
+    }
+
+    async function carregarClientes() {
+      document.getElementById('loading').classList.remove('hidden');
+      document.getElementById('tabela-wrapper').classList.add('hidden');
+      document.getElementById('vazio').classList.add('hidden');
+
+      const params = new URLSearchParams({
+        pagina, limite: 30,
+        busca: document.getElementById('busca').value,
+        tipo: document.getElementById('filtro-tipo').value,
+        ativo: document.getElementById('filtro-ativo').value
+      });
+
+      try {
+        const dados = await apiGet(`/clientes?${params}`);
+        totalPaginas = dados.totalPaginas || 1;
+        document.getElementById('loading').classList.add('hidden');
+
+        if (!dados.dados?.length) {
+          document.getElementById('vazio').classList.remove('hidden');
+          return;
+        }
+
+        document.getElementById('tabela-wrapper').classList.remove('hidden');
+        document.getElementById('tbody').innerHTML = dados.dados.map(c => {
+          const forma = getFormaPagamento(c.forma_pagamento);
+          return `<tr>
+            <td>
+              <div style="font-weight:600">${c.nome}</div>
+              ${c.email ? `<div style="font-size:0.75rem;color:var(--cinza-escuro)">${c.email}</div>` : ''}
+            </td>
+            <td style="font-size:0.82rem">${formatarCpfCnpj(c.cpf_cnpj)}</td>
+            <td>${c.tipo_cliente ? `<span class="badge badge-azul">${c.tipo_cliente}</span>` : '—'}</td>
+            <td>${forma?.label || c.forma_pagamento || '—'}</td>
+            <td>${c.ativo ? '<span class="badge badge-verde">Ativo</span>' : '<span class="badge badge-vermelho">Inativo</span>'}</td>
+            <td>${c.primeiro_acesso ? '<span class="badge badge-laranja">Pendente</span>' : '<span class="badge badge-cinza">OK</span>'}</td>
+            <td>
+              <div class="acoes-tabela">
+                <button class="btn btn-ghost btn-sm" onclick="editarCliente(${c.id})">✏️</button>
+                <button class="btn btn-ghost btn-sm" onclick="gerarSenha(${c.id}, '${c.nome.replace(/'/g,"\\'")}')">🔑</button>
+                <button class="btn btn-sm ${c.ativo ? 'btn-danger' : 'btn-outline'}" onclick="alternarStatus(${c.id}, ${!c.ativo})">
+                  ${c.ativo ? '🚫' : '✅'}
+                </button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+
+        if (totalPaginas > 1) {
+          renderizarPaginacao();
+          document.getElementById('paginacao').classList.remove('hidden');
+        }
+      } catch(e) {
+        toast(e.message, 'erro');
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    // Abre modal de cadastro
+    function abrirModalCadastrar() {
+      document.getElementById('modal-cliente-titulo').textContent = 'Novo Cliente';
+      document.getElementById('form-cliente').reset();
+      document.getElementById('cliente-id').value = '';
+      document.getElementById('erro-cliente').classList.add('hidden');
+      document.querySelectorAll('.fp-check').forEach(cb => { cb.checked = false; });
+      document.getElementById('modal-cliente').classList.remove('hidden');
+    }
+
+    // Carrega dados do cliente para edição
+    async function editarCliente(id) {
+      try {
+        const c = await apiGet(`/clientes/${id}`);
+        document.getElementById('modal-cliente-titulo').textContent = 'Editar Cliente';
+        document.getElementById('cliente-id').value = c.id;
+        document.getElementById('c-nome').value = c.nome;
+        document.getElementById('c-cpf-cnpj').value = formatarCpfCnpj(c.cpf_cnpj);
+        document.getElementById('c-email').value = c.email || '';
+        document.getElementById('c-telefone').value = c.telefone || '';
+        document.getElementById('c-tipo').value = c.tipo_cliente || '';
+        document.getElementById('c-pagamento').value = c.forma_pagamento || '';
+        document.getElementById('c-tabela-id').value = c.tabela_preco_bling_id || '';
+        document.getElementById('c-endereco').value = c.endereco || '';
+
+        // Preenche checkboxes de formas liberadas
+        const liberadas = Array.isArray(c.formas_pagamento_liberadas) ? c.formas_pagamento_liberadas : [];
+        document.querySelectorAll('.fp-check').forEach(cb => {
+          cb.checked = liberadas.includes(cb.value);
+        });
+
+        document.getElementById('erro-cliente').classList.add('hidden');
+        document.getElementById('modal-cliente').classList.remove('hidden');
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    // Salva cliente (criar ou editar)
+    async function salvarCliente(e) {
+      e.preventDefault();
+      const erroEl = document.getElementById('erro-cliente');
+      erroEl.classList.add('hidden');
+
+      const id = document.getElementById('cliente-id').value;
+      const formasMarcadas = Array.from(document.querySelectorAll('.fp-check:checked')).map(cb => cb.value);
+      const dados = {
+        nome: document.getElementById('c-nome').value,
+        cpfCnpj: document.getElementById('c-cpf-cnpj').value,
+        email: document.getElementById('c-email').value || null,
+        telefone: document.getElementById('c-telefone').value || null,
+        tipoCliente: document.getElementById('c-tipo').value || null,
+        formaPagamento: document.getElementById('c-pagamento').value || null,
+        tabelaPrecoId: document.getElementById('c-tabela-id').value ? parseInt(document.getElementById('c-tabela-id').value) : null,
+        endereco: document.getElementById('c-endereco').value || null,
+        formasPagamentoLiberadas: formasMarcadas
+      };
+
+      try {
+        let resposta;
+        if (id) {
+          resposta = await apiPut(`/clientes/${id}`, dados);
+          toast('Cliente atualizado com sucesso!');
+        } else {
+          resposta = await apiPost('/clientes', dados);
+          toast('Cliente cadastrado com sucesso!');
+          // Exibe senha temporária do novo cliente
+          if (resposta.senhaTemporaria) {
+            fecharModalCliente();
+            exibirSenhaTemporaria(resposta.senhaTemporaria, dados.nome);
+            carregarClientes();
+            return;
+          }
+        }
+        fecharModalCliente();
+        carregarClientes();
+      } catch(err) {
+        erroEl.textContent = err.message;
+        erroEl.classList.remove('hidden');
+      }
+    }
+
+    // Gera nova senha temporária
+    async function gerarSenha(id, nome) {
+      try {
+        const resp = await apiPost(`/clientes/${id}/senha`, {});
+        exibirSenhaTemporaria(resp.senhaTemporaria, nome);
+        carregarClientes();
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    // Exibe modal com a senha temporária
+    function exibirSenhaTemporaria(senha, nomeCliente) {
+      document.getElementById('senha-temp-exibida').textContent = senha;
+      document.getElementById('cliente-nome-senha').textContent = nomeCliente;
+      document.getElementById('modal-senha').classList.remove('hidden');
+    }
+
+    function copiarSenha() {
+      const senha = document.getElementById('senha-temp-exibida').textContent;
+      navigator.clipboard.writeText(senha).then(() => toast('Senha copiada!')).catch(() => {
+        toast('Não foi possível copiar. Selecione e copie manualmente.', 'aviso');
+      });
+    }
+
+    // Ativa/desativa cliente
+    async function alternarStatus(id, ativar) {
+      const acao = ativar ? 'ativar' : 'desativar';
+      if (!confirm(`Tem certeza que deseja ${acao} este cliente?`)) return;
+      try {
+        await apiPatch(`/clientes/${id}/status`, { ativo: ativar });
+        toast(`Cliente ${ativar ? 'ativado' : 'desativado'} com sucesso!`);
+        carregarClientes();
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    // Modal de importação
+    function abrirModalImportar() {
+      document.getElementById('form-importar').reset();
+      document.getElementById('erro-importar').classList.add('hidden');
+      document.getElementById('resultado-importar').classList.add('hidden');
+      document.getElementById('modal-importar').classList.remove('hidden');
+    }
+
+    async function executarImportacao(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-importar');
+      const erroEl = document.getElementById('erro-importar');
+      const resultEl = document.getElementById('resultado-importar');
+
+      btn.disabled = true;
+      btn.textContent = 'Importando...';
+      erroEl.classList.add('hidden');
+      resultEl.classList.add('hidden');
+
+      try {
+        const resp = await apiPost('/clientes/importar', {
+          tipoCliente: document.getElementById('imp-tipo').value,
+          formaPagamento: document.getElementById('imp-pagamento').value || null,
+          tabelaPrecoId: document.getElementById('imp-tabela-id').value ? parseInt(document.getElementById('imp-tabela-id').value) : null
+        });
+
+        resultEl.innerHTML = `
+          <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:var(--radius-sm);padding:0.875rem">
+            <div style="font-weight:700;color:var(--verde);margin-bottom:0.4rem">✅ ${resp.mensagem}</div>
+            <div style="font-size:0.82rem;color:var(--cinza-medio)">
+              Novos: ${resp.importados} | Atualizados: ${resp.atualizados}
+            </div>
+            ${resp.erros?.length ? `<div style="margin-top:0.4rem;font-size:0.78rem;color:var(--vermelho)">${resp.erros.length} erro(s). Verifique o console.</div>` : ''}
+          </div>`;
+        resultEl.classList.remove('hidden');
+        carregarClientes();
+      } catch(err) {
+        erroEl.textContent = err.message;
+        erroEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Importar Clientes';
+      }
+    }
+
+    function fecharModalCliente() { document.getElementById('modal-cliente').classList.add('hidden'); }
+    function fecharModalImportar() { document.getElementById('modal-importar').classList.add('hidden'); }
+    function fecharModalSenha() { document.getElementById('modal-senha').classList.add('hidden'); }
+
+    [document.getElementById('modal-cliente'), document.getElementById('modal-importar'), document.getElementById('modal-senha')].forEach(m => {
+      m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); });
+    });
+
+    function renderizarPaginacao() {
+      const el = document.getElementById('paginacao');
+      let h = `<button class="paginacao-btn" onclick="mudarPag(${pagina-1})" ${pagina===1?'disabled':''}>‹</button>`;
+      for (let i=1;i<=totalPaginas;i++) h += `<button class="paginacao-btn ${i===pagina?'ativo':''}" onclick="mudarPag(${i})">${i}</button>`;
+      h += `<button class="paginacao-btn" onclick="mudarPag(${pagina+1})" ${pagina===totalPaginas?'disabled':''}>›</button>`;
+      el.innerHTML = h;
+    }
+
+    function mudarPag(p) { if(p<1||p>totalPaginas) return; pagina=p; carregarClientes(); window.scrollTo(0,0); }
+
+    carregarClientes();
+  </script>
+</body>
+</html>

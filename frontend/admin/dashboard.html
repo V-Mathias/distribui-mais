@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Painel Administrativo</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header class="header">
+    <div class="header-logo">
+      <img src="../assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <span class="badge badge-laranja" style="margin-left:0.25rem">Admin</span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout-admin">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-secao">Principal</div>
+      <a href="dashboard.html" class="sidebar-link ativo">📊 Dashboard</a>
+      <a href="pedidos.html" class="sidebar-link">📋 Pedidos</a>
+
+      <div class="sidebar-secao">Gestão</div>
+      <a href="clientes.html" class="sidebar-link">👥 Clientes</a>
+      <a href="produtos.html" class="sidebar-link">📦 Produtos</a>
+      <div class="sidebar-secao">Produção</div>
+      <a href="producao.html" class="sidebar-link">🏭 Produção</a>
+    </aside>
+
+    <!-- Conteúdo -->
+    <main class="admin-content">
+      <h1 class="page-title">Dashboard</h1>
+
+      <!-- Cards de resumo -->
+      <div class="dashboard-grid" id="cards-resumo">
+        <div class="stat-card" style="display:flex;align-items:center;gap:1rem">
+          <div class="spinner"></div>
+          <span style="color:var(--cinza-medio)">Carregando...</span>
+        </div>
+      </div>
+
+      <!-- Pedidos recentes -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-titulo">📋 Pedidos Recentes</span>
+          <a href="pedidos.html" class="btn btn-ghost btn-sm">Ver todos →</a>
+        </div>
+
+        <div id="loading-pedidos" class="loading-wrapper" style="padding:2rem">
+          <div class="spinner"></div>
+        </div>
+
+        <div class="table-wrapper hidden" id="tabela-pedidos-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Cliente</th>
+                <th>Forma de Pagamento</th>
+                <th>Total</th>
+                <th>Data</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-pedidos"></tbody>
+          </table>
+        </div>
+
+        <div id="pedidos-vazio" class="estado-vazio hidden" style="padding:2rem">
+          <div class="estado-vazio-icon">📋</div>
+          <h3>Nenhum pedido hoje</h3>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!exigirAdmin()) { throw new Error('Não autorizado'); }
+    inicializarHeader();
+
+    async function carregarDashboard() {
+      try {
+        const [resumo, pedidos] = await Promise.all([
+          apiGet('/pedidos/dashboard'),
+          apiGet('/pedidos?limite=10')
+        ]);
+
+        // Cards de resumo
+        document.getElementById('cards-resumo').innerHTML = `
+          <div class="stat-card">
+            <div class="stat-icone">📋</div>
+            <div class="stat-valor">${resumo.pedidosHoje}</div>
+            <div class="stat-label">Pedidos hoje</div>
+          </div>
+          <div class="stat-card laranja">
+            <div class="stat-icone">💰</div>
+            <div class="stat-valor">${formatarDinheiro(resumo.totalHoje)}</div>
+            <div class="stat-label">Faturamento hoje</div>
+          </div>
+          <div class="stat-card azul">
+            <div class="stat-icone">📈</div>
+            <div class="stat-valor">${formatarDinheiro(resumo.totalMes)}</div>
+            <div class="stat-label">Faturamento do mês</div>
+          </div>
+          <div class="stat-card laranja">
+            <div class="stat-icone">⏳</div>
+            <div class="stat-valor">${resumo.pendentes ?? 0}</div>
+            <div class="stat-label">Aguardando aprovação</div>
+          </div>`;
+
+        // Tabela de pedidos recentes
+        document.getElementById('loading-pedidos').classList.add('hidden');
+
+        if (!pedidos.dados || pedidos.dados.length === 0) {
+          document.getElementById('pedidos-vazio').classList.remove('hidden');
+          return;
+        }
+
+        document.getElementById('tabela-pedidos-wrapper').classList.remove('hidden');
+        document.getElementById('tbody-pedidos').innerHTML = pedidos.dados.map(p => {
+          const forma = getFormaPagamento(p.forma_pagamento);
+          const statusInfo = getStatusPedido(p.status);
+          const corBadge = statusInfo.step >= 4 ? 'verde' : statusInfo.step >= 2 ? 'azul' : 'laranja';
+          return `
+            <tr>
+              <td><strong>#${p.id}</strong></td>
+              <td>${p.cliente_nome}</td>
+              <td>${forma?.label || p.forma_pagamento}</td>
+              <td style="color:var(--verde);font-weight:600">${formatarDinheiro(p.total)}</td>
+              <td style="color:var(--cinza-medio)">${formatarData(p.criado_em)}</td>
+              <td><span class="badge badge-${corBadge}">${statusInfo.label}</span></td>
+            </tr>`;
+        }).join('');
+
+      } catch (erro) {
+        toast(erro.message, 'erro');
+      }
+    }
+
+    carregarDashboard();
+  </script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Meus Pedidos</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header class="header">
+    <div class="header-logo">
+      <img src="assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <nav class="header-nav">
+      <a href="catalogo.html">📦 Catálogo</a>
+      <a href="historico.html" class="ativo">📋 Meus Pedidos</a>
+    </nav>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <h1 class="page-title">Meus Pedidos</h1>
+
+    <!-- Filtros -->
+    <div class="filtros-bar">
+      <div>
+        <label class="form-label" style="font-size:0.78rem;margin-bottom:0.2rem">Data início</label>
+        <input type="date" id="filtro-data-inicio" class="form-control" style="padding:0.5rem" onchange="carregarPedidos()">
+      </div>
+      <div>
+        <label class="form-label" style="font-size:0.78rem;margin-bottom:0.2rem">Data fim</label>
+        <input type="date" id="filtro-data-fim" class="form-control" style="padding:0.5rem" onchange="carregarPedidos()">
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="limparFiltros()">Limpar filtros</button>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading-pedidos" class="loading-wrapper">
+      <div class="spinner"></div>
+      <span>Carregando pedidos...</span>
+    </div>
+
+    <!-- Lista de pedidos -->
+    <div id="lista-pedidos" class="hidden" style="display:flex;flex-direction:column;gap:1rem"></div>
+
+    <!-- Estado vazio -->
+    <div id="estado-vazio" class="estado-vazio hidden">
+      <div class="estado-vazio-icon">📋</div>
+      <h3>Nenhum pedido encontrado</h3>
+      <p>Você ainda não realizou pedidos no período selecionado.</p>
+      <a href="catalogo.html" class="btn btn-primary mt-2">Ir ao Catálogo</a>
+    </div>
+
+    <!-- Paginação -->
+    <div id="paginacao" class="paginacao hidden"></div>
+  </div>
+
+  <!-- Modal de detalhe do pedido -->
+  <div id="modal-pedido" class="modal-overlay hidden">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-header">
+        <h2 class="modal-titulo" id="modal-pedido-titulo">Detalhes do Pedido</h2>
+        <button class="btn-fechar-modal" onclick="fecharModalPedido()">✕</button>
+      </div>
+      <div id="modal-pedido-conteudo"></div>
+      <div class="modal-acoes">
+        <button class="btn btn-ghost" onclick="fecharModalPedido()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    if (!exigirLogin()) { throw new Error('Não autorizado'); }
+    if (isAdmin()) { window.location.href = '/admin/dashboard.html'; }
+
+    inicializarHeader();
+
+    let paginaAtual = 1;
+    let totalPaginas = 1;
+
+    async function carregarPedidos() {
+      document.getElementById('loading-pedidos').classList.remove('hidden');
+      document.getElementById('lista-pedidos').classList.add('hidden');
+      document.getElementById('estado-vazio').classList.add('hidden');
+      document.getElementById('paginacao').classList.add('hidden');
+
+      const params = new URLSearchParams({
+        pagina: paginaAtual,
+        limite: 10,
+        dataInicio: document.getElementById('filtro-data-inicio').value || '',
+        dataFim: document.getElementById('filtro-data-fim').value || ''
+      });
+
+      try {
+        const dados = await apiGet(`/pedidos?${params}`);
+        totalPaginas = dados.totalPaginas || 1;
+
+        document.getElementById('loading-pedidos').classList.add('hidden');
+
+        if (!dados.dados || dados.dados.length === 0) {
+          document.getElementById('estado-vazio').classList.remove('hidden');
+          return;
+        }
+
+        renderizarPedidos(dados.dados);
+        document.getElementById('lista-pedidos').classList.remove('hidden');
+
+        if (totalPaginas > 1) {
+          renderizarPaginacao();
+          document.getElementById('paginacao').classList.remove('hidden');
+        }
+      } catch (erro) {
+        document.getElementById('loading-pedidos').classList.add('hidden');
+        toast(erro.message, 'erro');
+        document.getElementById('estado-vazio').classList.remove('hidden');
+      }
+    }
+
+    function renderizarPedidos(pedidos) {
+      const lista = document.getElementById('lista-pedidos');
+      lista.innerHTML = pedidos.map(p => {
+        const forma = getFormaPagamento(p.forma_pagamento);
+        const statusInfo = getStatusPedido(p.status);
+        const corStatus = statusInfo.step >= 4 ? 'var(--verde)' : statusInfo.step >= 2 ? '#3b82f6' : 'var(--laranja)';
+        return `
+          <div class="pedido-card">
+            <div class="pedido-card-header">
+              <div>
+                <span class="pedido-numero">Pedido #${p.id}</span>
+                ${p.numero_pedido ? `<span style="font-size:0.78rem;color:var(--cinza-escuro);margin-left:0.5rem">Bling: ${p.numero_pedido}</span>` : ''}
+              </div>
+              <span style="font-size:0.82rem;color:var(--cinza-medio)">${formatarData(p.criado_em)}</span>
+            </div>
+
+            <!-- Barra de progresso de status -->
+            ${renderizarStatusBar(p.status, p.tipo_entrega)}
+
+            <div class="pedido-card-body">
+              <div class="pedido-item-linha">
+                <span>Forma de pagamento</span>
+                <span>${forma?.label || p.forma_pagamento}</span>
+              </div>
+              <div class="pedido-item-linha">
+                <span>Entrega</span>
+                <span>${p.tipo_entrega === 'retirada' ? '🏪 Retirada' : '🚚 Entrega'}</span>
+              </div>
+              <div class="pedido-item-linha">
+                <span>Itens</span>
+                <span>${p.total_itens} produto${p.total_itens != 1 ? 's' : ''}</span>
+              </div>
+              ${p.desconto_percentual > 0 ? `
+              <div class="pedido-item-linha" style="color:var(--verde)">
+                <span>Desconto (${p.desconto_percentual}%)</span>
+                <span>− ${formatarDinheiro(p.subtotal - p.total)}</span>
+              </div>` : ''}
+              <div class="pedido-total">
+                <span>Total</span>
+                <span>${formatarDinheiro(p.total)}</span>
+              </div>
+              <div style="margin-top:0.75rem;text-align:right">
+                <button class="btn btn-ghost btn-sm" onclick="verDetalhesPedido(${p.id})">
+                  Ver detalhes →
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function verDetalhesPedido(pedidoId) {
+      document.getElementById('modal-pedido-titulo').textContent = `Detalhes do Pedido #${pedidoId}`;
+      document.getElementById('modal-pedido-conteudo').innerHTML = '<div class="loading-wrapper"><div class="spinner"></div></div>';
+      document.getElementById('modal-pedido').classList.remove('hidden');
+
+      try {
+        const pedido = await apiGet(`/pedidos/${pedidoId}`);
+        const forma = getFormaPagamento(pedido.forma_pagamento);
+
+        let html = `
+          <div style="margin-bottom:1rem">
+            ${renderizarStatusBar(pedido.status, pedido.tipo_entrega)}
+            <div style="margin-top:0.75rem">
+            <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
+              <span style="color:var(--cinza-medio)">Data</span>
+              <span>${formatarData(pedido.criado_em)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
+              <span style="color:var(--cinza-medio)">Forma de pagamento</span>
+              <span>${forma?.label || pedido.forma_pagamento}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
+              <span style="color:var(--cinza-medio)">Entrega/Retirada</span>
+              <span>${pedido.tipo_entrega === 'retirada' ? '🏪 Retirada' : '🚚 Entrega'}</span>
+            </div>
+            ${pedido.endereco_entrega ? `
+            <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
+              <span style="color:var(--cinza-medio)">Endereço</span>
+              <span style="max-width:60%;text-align:right">${pedido.endereco_entrega}</span>
+            </div>` : ''}
+            ${pedido.numero_pedido ? `
+            <div style="display:flex;justify-content:space-between;margin-bottom:0.3rem">
+              <span style="color:var(--cinza-medio)">Número no Bling</span>
+              <span>${pedido.numero_pedido}</span>
+            </div>` : ''}
+            </div>
+          </div>
+
+          <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:1rem;margin-bottom:1rem">
+            <div style="font-weight:600;margin-bottom:0.75rem">📦 Itens</div>
+            ${(pedido.itens || []).map(item => `
+              <div style="display:flex;justify-content:space-between;padding:0.5rem 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.88rem">
+                <div>
+                  <div style="font-weight:500">${item.nome_produto}</div>
+                  ${item.codigo_produto ? `<div style="font-size:0.75rem;color:var(--cinza-escuro)">Cód: ${item.codigo_produto}</div>` : ''}
+                  <div style="color:var(--cinza-medio)">${item.quantidade} × ${formatarDinheiro(item.preco_unitario)}</div>
+                </div>
+                <div style="font-weight:600;color:var(--verde)">${formatarDinheiro(item.subtotal)}</div>
+              </div>`).join('')}
+          </div>
+
+          <div>
+            ${pedido.desconto_percentual > 0 ? `
+            <div style="display:flex;justify-content:space-between;color:var(--cinza-medio);font-size:0.9rem;margin-bottom:0.3rem">
+              <span>Subtotal</span><span>${formatarDinheiro(pedido.subtotal)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;color:var(--verde);font-size:0.9rem;margin-bottom:0.3rem">
+              <span>Desconto (${pedido.desconto_percentual}%)</span><span>− ${formatarDinheiro(pedido.subtotal - pedido.total)}</span>
+            </div>` : ''}
+            <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;border-top:1px solid rgba(255,255,255,0.1);padding-top:0.5rem;margin-top:0.5rem">
+              <span>Total</span><span style="color:var(--verde)">${formatarDinheiro(pedido.total)}</span>
+            </div>
+          </div>`;
+
+        document.getElementById('modal-pedido-conteudo').innerHTML = html;
+      } catch (erro) {
+        document.getElementById('modal-pedido-conteudo').innerHTML =
+          `<p style="color:var(--vermelho)">${erro.message}</p>`;
+      }
+    }
+
+    function fecharModalPedido() {
+      document.getElementById('modal-pedido').classList.add('hidden');
+    }
+
+    function limparFiltros() {
+      document.getElementById('filtro-data-inicio').value = '';
+      document.getElementById('filtro-data-fim').value = '';
+      paginaAtual = 1;
+      carregarPedidos();
+    }
+
+    function renderizarPaginacao() {
+      const el = document.getElementById('paginacao');
+      let html = `<button class="paginacao-btn" onclick="mudarPagina(${paginaAtual-1})" ${paginaAtual===1?'disabled':''}>‹</button>`;
+      for (let i = 1; i <= totalPaginas; i++) {
+        html += `<button class="paginacao-btn ${i===paginaAtual?'ativo':''}" onclick="mudarPagina(${i})">${i}</button>`;
+      }
+      html += `<button class="paginacao-btn" onclick="mudarPagina(${paginaAtual+1})" ${paginaAtual===totalPaginas?'disabled':''}>›</button>`;
+      el.innerHTML = html;
+    }
+
+    function mudarPagina(p) {
+      if (p < 1 || p > totalPaginas) return;
+      paginaAtual = p;
+      carregarPedidos();
+      window.scrollTo(0, 0);
+    }
+
+    document.getElementById('modal-pedido').addEventListener('click', function(e) {
+      if (e.target === this) fecharModalPedido();
+    });
+
+    carregarPedidos();
+  </script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Catálogo de Produtos</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header class="header">
+    <div class="header-logo">
+      <img src="assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <nav class="header-nav">
+      <a href="catalogo.html" class="ativo">📦 Catálogo</a>
+      <a href="historico.html">📋 Meus Pedidos</a>
+    </nav>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <h1 class="page-title">Catálogo de Produtos</h1>
+
+    <!-- Barra de busca e filtros -->
+    <div class="filtros-bar">
+      <div class="input-busca">
+        <input
+          type="text"
+          id="busca-produto"
+          class="form-control"
+          placeholder="Buscar produto..."
+          oninput="buscarProdutos()"
+        >
+      </div>
+      <select id="filtro-categoria" class="form-control" style="width:auto" onchange="filtrarCategoria()">
+        <option value="">Todas as categorias</option>
+      </select>
+      <span id="total-produtos" class="text-cinza" style="font-size:0.85rem"></span>
+    </div>
+
+    <!-- Info da tabela de preço do cliente logado -->
+    <div id="info-preco" style="margin-bottom:1rem;font-size:0.85rem;color:var(--cinza-medio)"></div>
+
+    <!-- Grid de produtos -->
+    <div id="loading-produtos" class="loading-wrapper">
+      <div class="spinner"></div>
+      <span>Carregando produtos...</span>
+    </div>
+
+    <div id="grid-produtos" class="produto-grid hidden"></div>
+
+    <div id="estado-vazio" class="estado-vazio hidden">
+      <div class="estado-vazio-icon">📦</div>
+      <h3>Nenhum produto encontrado</h3>
+      <p>Tente buscar por outro nome ou código.</p>
+    </div>
+
+    <!-- Paginação -->
+    <div id="paginacao" class="paginacao hidden"></div>
+  </div>
+
+  <!-- Botão flutuante do carrinho -->
+  <button class="carrinho-fab" onclick="abrirCarrinho()" title="Ver carrinho">
+    🛒
+    <span class="carrinho-badge" id="carrinho-badge" style="display:none">0</span>
+  </button>
+
+  <!-- Painel lateral do carrinho -->
+  <div class="carrinho-overlay" id="carrinho-overlay" onclick="fecharCarrinho()"></div>
+  <div class="carrinho-painel" id="carrinho-painel">
+    <div class="carrinho-header">
+      <h3>🛒 Carrinho</h3>
+      <button class="btn-fechar-carrinho" onclick="fecharCarrinho()">✕</button>
+    </div>
+    <div class="carrinho-itens" id="carrinho-itens"></div>
+    <div class="carrinho-footer">
+      <div id="carrinho-totais"></div>
+      <button id="btn-finalizar-pedido" class="btn btn-primary btn-full" onclick="irParaPedido()" disabled>
+        Finalizar Pedido →
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal de detalhe do produto -->
+  <div id="modal-produto" class="modal-overlay hidden">
+    <div class="modal" style="max-width:680px">
+      <div class="modal-header">
+        <h2 class="modal-titulo" id="modal-produto-nome">Produto</h2>
+        <button class="btn-fechar-modal" onclick="fecharModalProduto()">✕</button>
+      </div>
+
+      <!-- Galeria de fotos -->
+      <div id="modal-produto-fotos" style="margin-bottom:1.25rem"></div>
+
+      <div id="modal-produto-info"></div>
+
+      <div class="modal-acoes">
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <button class="qty-btn" onclick="alterarQtdModal(-1)" style="width:36px;height:36px;font-size:1.2rem">−</button>
+          <span id="modal-qtd" class="qty-valor" style="font-size:1.1rem;font-weight:700;min-width:32px">1</span>
+          <button class="qty-btn" onclick="alterarQtdModal(1)" style="width:36px;height:36px;font-size:1.2rem">+</button>
+        </div>
+        <button class="btn btn-primary" onclick="adicionarDoModal()">
+          🛒 Adicionar ao Carrinho
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/carrinho.js"></script>
+  <script>
+    // Verifica autenticação
+    if (!exigirLogin()) { throw new Error('Não autorizado'); }
+    if (isAdmin()) { window.location.href = '/admin/dashboard.html'; }
+
+    inicializarHeader();
+    atualizarBadgeCarrinho();
+
+    const usuario = getUsuario();
+    let paginaAtual = 1;
+    let totalPaginas = 1;
+    let produtoAtualModal = null;
+    let qtdModal = 1;
+    let timeoutBusca = null;
+
+    // Exibe info da tabela de preço
+    if (usuario) {
+      const infoEl = document.getElementById('info-preco');
+      const forma = getFormaPagamento(usuario.formaPagamento);
+      let texto = `Tabela de preços: <strong>${usuario.tabelaPrecoNome || 'Padrão'}</strong>`;
+      if (forma && forma.desconto > 0) {
+        texto += ` &nbsp;|&nbsp; Forma de pagamento: <strong style="color:var(--verde)">${forma.label} (${forma.desconto}% de desconto)</strong>`;
+      } else if (forma) {
+        texto += ` &nbsp;|&nbsp; Forma de pagamento: <strong>${forma.label}</strong>`;
+      }
+      infoEl.innerHTML = texto;
+    }
+
+    // Carrega categorias no filtro
+    async function carregarCategorias() {
+      try {
+        const cats = await apiGet('/categorias');
+        if (!cats.length) return;
+        const sel = document.getElementById('filtro-categoria');
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.nome;
+          sel.appendChild(opt);
+        });
+      } catch { /* silencioso */ }
+    }
+
+    function filtrarCategoria() {
+      paginaAtual = 1;
+      carregarProdutos();
+    }
+
+    // Busca com debounce
+    function buscarProdutos() {
+      clearTimeout(timeoutBusca);
+      timeoutBusca = setTimeout(() => {
+        paginaAtual = 1;
+        carregarProdutos();
+      }, 350);
+    }
+
+    // Carrega produtos da API
+    async function carregarProdutos() {
+      const busca = document.getElementById('busca-produto').value;
+      const categoriaId = document.getElementById('filtro-categoria').value;
+
+      document.getElementById('loading-produtos').classList.remove('hidden');
+      document.getElementById('grid-produtos').classList.add('hidden');
+      document.getElementById('estado-vazio').classList.add('hidden');
+      document.getElementById('paginacao').classList.add('hidden');
+
+      try {
+        const params = new URLSearchParams({ pagina: paginaAtual, limite: 24, busca, ativo: 'true', categoriaId });
+        const dados = await apiGet(`/produtos?${params}`);
+
+        totalPaginas = dados.totalPaginas || 1;
+        document.getElementById('total-produtos').textContent =
+          `${dados.total} produto${dados.total !== 1 ? 's' : ''} encontrado${dados.total !== 1 ? 's' : ''}`;
+
+        if (!dados.dados || dados.dados.length === 0) {
+          document.getElementById('estado-vazio').classList.remove('hidden');
+        } else {
+          renderizarGrid(dados.dados);
+          document.getElementById('grid-produtos').classList.remove('hidden');
+          if (totalPaginas > 1) {
+            renderizarPaginacao();
+            document.getElementById('paginacao').classList.remove('hidden');
+          }
+        }
+      } catch (erro) {
+        toast(erro.message, 'erro');
+        document.getElementById('estado-vazio').classList.remove('hidden');
+      } finally {
+        document.getElementById('loading-produtos').classList.add('hidden');
+      }
+    }
+
+    // Renderiza o grid de produtos
+    function renderizarGrid(produtos) {
+      const grid = document.getElementById('grid-produtos');
+      grid.innerHTML = produtos.map(p => {
+        const foto = p.fotos?.[0] ? `/uploads/produtos/${p.fotos[0].filename}` : (p.foto_url || null);
+        const noCarrinho = getCarrinho().find(i => i.produtoId === p.id);
+
+        return `
+          <div class="produto-card" onclick="abrirModalProduto(${p.id})">
+            <div class="produto-foto-wrapper">
+              ${foto
+                ? `<img src="${foto}" alt="${p.nome}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=produto-foto-placeholder>📦</div>'">`
+                : '<div class="produto-foto-placeholder">📦</div>'
+              }
+              ${noCarrinho ? `<div style="position:absolute;top:8px;right:8px;background:var(--verde);color:#fff;border-radius:20px;padding:2px 8px;font-size:0.72rem;font-weight:700">${noCarrinho.quantidade} no carrinho</div>` : ''}
+            </div>
+            <div class="produto-info">
+              <div class="produto-nome">${p.nome}</div>
+              ${p.codigo ? `<div class="produto-codigo">Cód: ${p.codigo}</div>` : ''}
+              ${p.descricao ? `<div class="produto-descricao">${p.descricao}</div>` : ''}
+              <div class="produto-preco">${formatarDinheiro(p.preco_base)}</div>
+              <button class="btn btn-primary btn-full btn-sm" style="margin-top:0.75rem"
+                onclick="event.stopPropagation(); adicionarRapido(${p.id})">
+                + Adicionar
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Adiciona produto rápido (1 unidade)
+    function adicionarRapido(produtoId) {
+      // Busca produto no DOM (pelo dataset que foi carregado)
+      apiGet(`/produtos/${produtoId}`).then(produto => {
+        adicionarAoCarrinho(produto, 1);
+        atualizarBadgeCarrinho();
+        carregarProdutos(); // Atualiza badge no card
+        toast(`${produto.nome} adicionado ao carrinho!`);
+      }).catch(e => toast(e.message, 'erro'));
+    }
+
+    // Abre modal de detalhe do produto
+    async function abrirModalProduto(produtoId) {
+      qtdModal = 1;
+      document.getElementById('modal-qtd').textContent = 1;
+      document.getElementById('modal-produto-nome').textContent = 'Carregando...';
+      document.getElementById('modal-produto-fotos').innerHTML = '';
+      document.getElementById('modal-produto-info').innerHTML = '';
+      document.getElementById('modal-produto').classList.remove('hidden');
+
+      try {
+        const produto = await apiGet(`/produtos/${produtoId}`);
+        produtoAtualModal = produto;
+
+        document.getElementById('modal-produto-nome').textContent = produto.nome;
+
+        // Galeria de fotos
+        if (produto.fotos && produto.fotos.length > 0) {
+          document.getElementById('modal-produto-fotos').innerHTML = `
+            <div style="display:flex;gap:0.5rem;overflow-x:auto;padding-bottom:0.5rem">
+              ${produto.fotos.map(f => `
+                <img src="/uploads/produtos/${f.filename}"
+                     alt="${produto.nome}"
+                     style="height:200px;width:200px;object-fit:cover;border-radius:var(--radius-sm);flex-shrink:0;cursor:pointer"
+                     onclick="verFotoGrande(this.src)"
+                     onerror="this.style.display='none'">`).join('')}
+            </div>`;
+        }
+
+        document.getElementById('modal-produto-info').innerHTML = `
+          ${produto.codigo ? `<p style="font-size:0.82rem;color:var(--cinza-escuro);margin-bottom:0.5rem">Código: ${produto.codigo}</p>` : ''}
+          ${produto.descricao ? `<p style="color:var(--cinza-medio);font-size:0.9rem;margin-bottom:1rem">${produto.descricao}</p>` : ''}
+          <div style="font-size:1.5rem;font-weight:800;color:var(--verde)">${formatarDinheiro(produto.preco_base)}</div>`;
+
+      } catch (erro) {
+        toast(erro.message, 'erro');
+        fecharModalProduto();
+      }
+    }
+
+    function fecharModalProduto() {
+      document.getElementById('modal-produto').classList.add('hidden');
+      produtoAtualModal = null;
+    }
+
+    function alterarQtdModal(delta) {
+      qtdModal = Math.max(1, qtdModal + delta);
+      document.getElementById('modal-qtd').textContent = qtdModal;
+    }
+
+    function adicionarDoModal() {
+      if (!produtoAtualModal) return;
+      adicionarAoCarrinho(produtoAtualModal, qtdModal);
+      atualizarBadgeCarrinho();
+      fecharModalProduto();
+      carregarProdutos();
+      toast(`${produtoAtualModal.nome} (${qtdModal}×) adicionado ao carrinho!`);
+    }
+
+    function irParaPedido() {
+      if (getCarrinho().length === 0) {
+        toast('Adicione produtos ao carrinho primeiro.', 'aviso');
+        return;
+      }
+      window.location.href = '/pedido.html';
+    }
+
+    // Renderiza paginação
+    function renderizarPaginacao() {
+      const el = document.getElementById('paginacao');
+      let html = `<button class="paginacao-btn" onclick="mudarPagina(${paginaAtual-1})" ${paginaAtual===1?'disabled':''}>‹</button>`;
+      for (let i = 1; i <= totalPaginas; i++) {
+        if (i === 1 || i === totalPaginas || Math.abs(i - paginaAtual) <= 2) {
+          html += `<button class="paginacao-btn ${i===paginaAtual?'ativo':''}" onclick="mudarPagina(${i})">${i}</button>`;
+        } else if (Math.abs(i - paginaAtual) === 3) {
+          html += `<span style="color:var(--cinza-escuro);padding:0 4px">…</span>`;
+        }
+      }
+      html += `<button class="paginacao-btn" onclick="mudarPagina(${paginaAtual+1})" ${paginaAtual===totalPaginas?'disabled':''}>›</button>`;
+      el.innerHTML = html;
+    }
+
+    function mudarPagina(p) {
+      if (p < 1 || p > totalPaginas) return;
+      paginaAtual = p;
+      carregarProdutos();
+      window.scrollTo(0, 0);
+    }
+
+    // Fecha modal clicando fora
+    document.getElementById('modal-produto').addEventListener('click', function(e) {
+      if (e.target === this) fecharModalProduto();
+    });
+
+    // Inicializa
+    carregarCategorias();
+    carregarProdutos();
+  </script>
+</body>
+</html>

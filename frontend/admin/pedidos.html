@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Pedidos</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-logo">
+      <img src="../assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <span class="badge badge-laranja">Admin</span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout-admin">
+    <aside class="sidebar">
+      <div class="sidebar-secao">Principal</div>
+      <a href="dashboard.html" class="sidebar-link">📊 Dashboard</a>
+      <a href="pedidos.html" class="sidebar-link ativo">📋 Pedidos</a>
+      <div class="sidebar-secao">Gestão</div>
+      <a href="clientes.html" class="sidebar-link">👥 Clientes</a>
+      <a href="produtos.html" class="sidebar-link">📦 Produtos</a>
+      <div class="sidebar-secao">Produção</div>
+      <a href="producao.html" class="sidebar-link">🏭 Produção</a>
+    </aside>
+
+    <main class="admin-content">
+      <h1 class="page-title">Todos os Pedidos</h1>
+
+      <!-- Filtros -->
+      <div class="card mb-2">
+        <div class="filtros-bar" style="margin-bottom:0">
+          <div>
+            <label class="form-label" style="font-size:0.78rem">Data início</label>
+            <input type="date" id="filtro-inicio" class="form-control" style="padding:0.5rem">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem">Data fim</label>
+            <input type="date" id="filtro-fim" class="form-control" style="padding:0.5rem">
+          </div>
+          <div style="flex:1;min-width:200px">
+            <label class="form-label" style="font-size:0.78rem">Buscar por cliente</label>
+            <input type="text" id="filtro-cliente" class="form-control" placeholder="Nome ou CPF/CNPJ" style="padding:0.5rem">
+          </div>
+          <div style="align-self:flex-end">
+            <button class="btn btn-primary" onclick="filtrar()">Filtrar</button>
+            <button class="btn btn-ghost btn-sm" onclick="limparFiltros()">Limpar</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="loading" class="loading-wrapper"><div class="spinner"></div></div>
+
+      <div class="table-wrapper hidden" id="tabela-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Cliente</th>
+              <th>CPF/CNPJ</th>
+              <th>Pagamento</th>
+              <th>Itens</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Data</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="vazio" class="estado-vazio hidden">
+        <div class="estado-vazio-icon">📋</div>
+        <h3>Nenhum pedido encontrado</h3>
+      </div>
+
+      <div id="paginacao" class="paginacao hidden"></div>
+    </main>
+  </div>
+
+  <!-- Modal detalhe pedido -->
+  <div id="modal-pedido" class="modal-overlay hidden">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-header">
+        <h2 class="modal-titulo" id="modal-titulo">Detalhes do Pedido</h2>
+        <button class="btn-fechar-modal" onclick="fecharModal()">✕</button>
+      </div>
+      <div id="modal-conteudo"></div>
+      <div class="modal-acoes">
+        <button class="btn btn-ghost" onclick="fecharModal()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!exigirAdmin()) throw new Error('Não autorizado');
+    inicializarHeader();
+
+    let pagina = 1, totalPaginas = 1;
+
+    async function carregarPedidos() {
+      document.getElementById('loading').classList.remove('hidden');
+      document.getElementById('tabela-wrapper').classList.add('hidden');
+      document.getElementById('vazio').classList.add('hidden');
+
+      const params = new URLSearchParams({
+        pagina, limite: 20,
+        dataInicio: document.getElementById('filtro-inicio').value || '',
+        dataFim: document.getElementById('filtro-fim').value || ''
+      });
+
+      try {
+        const dados = await apiGet(`/pedidos?${params}`);
+        totalPaginas = dados.totalPaginas || 1;
+        document.getElementById('loading').classList.add('hidden');
+
+        if (!dados.dados?.length) {
+          document.getElementById('vazio').classList.remove('hidden');
+          return;
+        }
+
+        document.getElementById('tabela-wrapper').classList.remove('hidden');
+        document.getElementById('tbody').innerHTML = dados.dados.map(p => {
+          const forma = getFormaPagamento(p.forma_pagamento);
+          const statusInfo = getStatusPedido(p.status);
+          const corStatus = statusInfo.step >= 4 ? 'verde' : statusInfo.step >= 2 ? 'azul' : 'laranja';
+          const botoesStatus = montarBotoesStatus(p);
+          return `<tr>
+            <td><strong>#${p.id}</strong></td>
+            <td>${p.cliente_nome}</td>
+            <td style="font-size:0.8rem;color:var(--cinza-medio)">${formatarCpfCnpj(p.cliente_cpf_cnpj)}</td>
+            <td>${forma?.label || p.forma_pagamento}</td>
+            <td>${p.total_itens}</td>
+            <td style="color:var(--verde);font-weight:700">${formatarDinheiro(p.total)}</td>
+            <td><span class="badge badge-${corStatus}" style="font-size:0.72rem">${statusInfo.label}</span></td>
+            <td style="color:var(--cinza-medio);font-size:0.82rem">${formatarData(p.criado_em)}</td>
+            <td>
+              <div class="acoes-tabela">
+                <button class="btn btn-ghost btn-sm" onclick="verDetalhe(${p.id})">Ver</button>
+                ${botoesStatus}
+                <button class="btn btn-ghost btn-sm" onclick="abrirImpressao(${p.id})" title="Imprimir">🖨️</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+
+        if (totalPaginas > 1) {
+          renderizarPaginacao();
+          document.getElementById('paginacao').classList.remove('hidden');
+        } else {
+          document.getElementById('paginacao').classList.add('hidden');
+        }
+      } catch (e) {
+        toast(e.message, 'erro');
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    async function verDetalhe(id) {
+      document.getElementById('modal-titulo').textContent = `Pedido #${id}`;
+      document.getElementById('modal-conteudo').innerHTML = '<div class="loading-wrapper"><div class="spinner"></div></div>';
+      document.getElementById('modal-pedido').classList.remove('hidden');
+
+      try {
+        const p = await apiGet(`/pedidos/${id}`);
+        const forma = getFormaPagamento(p.forma_pagamento);
+        document.getElementById('modal-conteudo').innerHTML = `
+          <div style="margin-bottom:1rem;font-size:0.88rem;display:flex;flex-direction:column;gap:0.35rem;color:var(--cinza-medio)">
+            <div style="display:flex;justify-content:space-between"><span>Cliente</span><span style="color:var(--branco)">${p.cliente_nome}</span></div>
+            <div style="display:flex;justify-content:space-between"><span>CPF/CNPJ</span><span>${formatarCpfCnpj(p.cliente_cpf_cnpj)}</span></div>
+            <div style="display:flex;justify-content:space-between"><span>Data</span><span>${formatarData(p.criado_em)}</span></div>
+            <div style="display:flex;justify-content:space-between"><span>Pagamento</span><span>${forma?.label || p.forma_pagamento}</span></div>
+            ${p.numero_pedido ? `<div style="display:flex;justify-content:space-between"><span>Nº Bling</span><span>${p.numero_pedido}</span></div>` : ''}
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:0.75rem;margin-bottom:0.75rem">
+            ${(p.itens||[]).map(i => `
+              <div style="display:flex;justify-content:space-between;font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid rgba(255,255,255,0.04)">
+                <span>${i.nome_produto} <span style="color:var(--cinza-escuro)">(${i.quantidade}×)</span></span>
+                <span style="color:var(--verde)">${formatarDinheiro(i.subtotal)}</span>
+              </div>`).join('')}
+          </div>
+          ${p.desconto_percentual > 0 ? `<div style="display:flex;justify-content:space-between;font-size:0.88rem;color:var(--cinza-medio);margin-bottom:0.3rem"><span>Subtotal</span><span>${formatarDinheiro(p.subtotal)}</span></div><div style="display:flex;justify-content:space-between;font-size:0.88rem;color:var(--verde);margin-bottom:0.3rem"><span>Desconto ${p.desconto_percentual}%</span><span>−${formatarDinheiro(p.subtotal - p.total)}</span></div>` : ''}
+          <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;border-top:1px solid rgba(255,255,255,0.1);padding-top:0.5rem"><span>Total</span><span style="color:var(--verde)">${formatarDinheiro(p.total)}</span></div>`;
+      } catch(e) {
+        document.getElementById('modal-conteudo').innerHTML = `<p style="color:var(--vermelho)">${e.message}</p>`;
+      }
+    }
+
+    function fecharModal() { document.getElementById('modal-pedido').classList.add('hidden'); }
+    document.getElementById('modal-pedido').addEventListener('click', e => { if (e.target === e.currentTarget) fecharModal(); });
+
+    // Monta botões de atualização de status disponíveis para admin
+    function montarBotoesStatus(p) {
+      const s = p.status;
+      const ehPix = p.forma_pagamento === 'a_vista';
+      const ehCartao = p.forma_pagamento === 'condicoes_especiais';
+      let html = '';
+      if ((ehPix || ehCartao) && s === 'aguardando_aprovacao') {
+        html += `<button class="btn btn-sm btn-outline" style="font-size:0.72rem" onclick="atualizarStatus(${p.id},'pagamento_confirmado')">💰 Confirmar pgto.</button>`;
+      }
+      if (s === 'aguardando_aprovacao' || s === 'pagamento_confirmado') {
+        html += `<button class="btn btn-sm btn-primary" style="font-size:0.72rem" onclick="atualizarStatus(${p.id},'aprovado')">✅ Aprovar</button>`;
+      }
+      return html;
+    }
+
+    async function atualizarStatus(id, status) {
+      try {
+        await apiPatch(`/pedidos/${id}/status`, { status });
+        toast('Status atualizado!');
+        carregarPedidos();
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    function abrirImpressao(id) {
+      window.open(`/print/pedido-impressao.html?id=${id}`, '_blank');
+    }
+
+    function filtrar() { pagina = 1; carregarPedidos(); }
+    function limparFiltros() {
+      document.getElementById('filtro-inicio').value = '';
+      document.getElementById('filtro-fim').value = '';
+      document.getElementById('filtro-cliente').value = '';
+      pagina = 1; carregarPedidos();
+    }
+
+    function renderizarPaginacao() {
+      const el = document.getElementById('paginacao');
+      let h = `<button class="paginacao-btn" onclick="mudarPag(${pagina-1})" ${pagina===1?'disabled':''}>‹</button>`;
+      for (let i=1;i<=totalPaginas;i++) h += `<button class="paginacao-btn ${i===pagina?'ativo':''}" onclick="mudarPag(${i})">${i}</button>`;
+      h += `<button class="paginacao-btn" onclick="mudarPag(${pagina+1})" ${pagina===totalPaginas?'disabled':''}>›</button>`;
+      el.innerHTML = h;
+    }
+
+    function mudarPag(p) { if(p<1||p>totalPaginas) return; pagina=p; carregarPedidos(); window.scrollTo(0,0); }
+
+    carregarPedidos();
+  </script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Produção</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-logo">
+      <img src="../assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <span class="badge badge-azul" id="badge-tipo">Funcionário</span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout-admin">
+    <aside class="sidebar">
+      <div class="sidebar-secao">Principal</div>
+      <a href="dashboard.html" class="sidebar-link" id="link-dashboard">📊 Dashboard</a>
+      <a href="pedidos.html" class="sidebar-link" id="link-pedidos">📋 Pedidos</a>
+      <div class="sidebar-secao" id="secao-gestao">Gestão</div>
+      <a href="clientes.html" class="sidebar-link" id="link-clientes">👥 Clientes</a>
+      <a href="produtos.html" class="sidebar-link" id="link-produtos">📦 Produtos</a>
+      <div class="sidebar-secao">Produção</div>
+      <a href="producao.html" class="sidebar-link ativo">🏭 Produção</a>
+    </aside>
+
+    <main class="admin-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem">
+        <h1 class="page-title" style="margin-bottom:0">Painel de Produção</h1>
+        <button class="btn btn-ghost" onclick="carregarPedidos()">↺ Atualizar</button>
+      </div>
+
+      <!-- Filtro de status -->
+      <div class="filtros-bar" style="margin-bottom:1rem">
+        <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-size:0.88rem">
+          <input type="checkbox" id="filtro-aprovado" checked onchange="carregarPedidos()"> Aprovados
+        </label>
+        <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-size:0.88rem">
+          <input type="checkbox" id="filtro-preparacao" checked onchange="carregarPedidos()"> Em preparação
+        </label>
+      </div>
+
+      <div id="loading" class="loading-wrapper"><div class="spinner"></div></div>
+
+      <div id="lista-producao" class="hidden" style="display:flex;flex-direction:column;gap:1rem"></div>
+
+      <div id="vazio" class="estado-vazio hidden">
+        <div class="estado-vazio-icon">🏭</div>
+        <h3>Nenhum pedido em produção</h3>
+        <p>Todos os pedidos aprovados aparecerão aqui.</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!exigirFuncionarioOuAdmin()) throw new Error('Não autorizado');
+    inicializarHeader();
+
+    const usuario = getUsuario();
+    if (usuario?.tipo === 'admin') {
+      document.getElementById('badge-tipo').textContent = 'Admin';
+      document.getElementById('badge-tipo').className = 'badge badge-laranja';
+    } else {
+      // Funcionário só vê o painel de produção
+      document.getElementById('link-dashboard').style.display = 'none';
+      document.getElementById('link-pedidos').style.display = 'none';
+      document.getElementById('secao-gestao').style.display = 'none';
+      document.getElementById('link-clientes').style.display = 'none';
+      document.getElementById('link-produtos').style.display = 'none';
+    }
+
+    async function carregarPedidos() {
+      document.getElementById('loading').classList.remove('hidden');
+      document.getElementById('lista-producao').classList.add('hidden');
+      document.getElementById('vazio').classList.add('hidden');
+
+      const statusFiltro = [];
+      if (document.getElementById('filtro-aprovado').checked) statusFiltro.push('aprovado');
+      if (document.getElementById('filtro-preparacao').checked) statusFiltro.push('em_preparacao');
+
+      if (statusFiltro.length === 0) {
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('vazio').classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const params = new URLSearchParams({ limite: 100 });
+        statusFiltro.forEach(s => params.append('status', s));
+
+        const dados = await apiGet(`/pedidos?${params}`);
+        document.getElementById('loading').classList.add('hidden');
+
+        if (!dados.dados?.length) {
+          document.getElementById('vazio').classList.remove('hidden');
+          return;
+        }
+
+        renderizarPedidos(dados.dados);
+        document.getElementById('lista-producao').classList.remove('hidden');
+      } catch(e) {
+        toast(e.message, 'erro');
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    async function buscarItensPedido(id) {
+      try {
+        const p = await apiGet(`/pedidos/${id}`);
+        return p.itens || [];
+      } catch { return []; }
+    }
+
+    function renderizarPedidos(pedidos) {
+      const lista = document.getElementById('lista-producao');
+      lista.innerHTML = '';
+
+      pedidos.forEach(p => {
+        const statusInfo = getStatusPedido(p.status);
+        const corStatus = p.status === 'em_preparacao' ? 'var(--laranja)' : '#3b82f6';
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.id = `card-pedido-${p.id}`;
+        card.innerHTML = `
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.75rem">
+            <div>
+              <div style="font-size:1.1rem;font-weight:800">#${p.id} — ${p.cliente_nome}</div>
+              <div style="font-size:0.82rem;color:var(--cinza-medio)">${formatarData(p.criado_em)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+              <span style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:0.25rem 0.75rem;font-size:0.78rem;color:${corStatus};font-weight:700">${statusInfo.label}</span>
+              <span style="font-size:0.82rem;color:var(--cinza-medio)">${p.tipo_entrega === 'retirada' ? '🏪 Retirada' : '🚚 Entrega'}</span>
+            </div>
+          </div>
+
+          <div id="itens-${p.id}" style="margin-bottom:1rem">
+            <div style="font-size:0.78rem;color:var(--cinza-escuro)">Carregando itens...</div>
+          </div>
+
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            ${p.status === 'aprovado' ? `<button class="btn btn-primary btn-sm" onclick="atualizarStatus(${p.id},'em_preparacao')">🔧 Iniciar preparo</button>` : ''}
+            ${p.status === 'em_preparacao' && p.tipo_entrega !== 'retirada'
+              ? `<button class="btn btn-primary btn-sm" style="background:var(--verde)" onclick="atualizarStatus(${p.id},'pronto_entrega')">✅ Pronto para entrega</button>` : ''}
+            ${p.status === 'em_preparacao' && p.tipo_entrega === 'retirada'
+              ? `<button class="btn btn-primary btn-sm" style="background:var(--verde)" onclick="atualizarStatus(${p.id},'pronto_retirada')">✅ Pronto para retirada</button>` : ''}
+            <button class="btn btn-ghost btn-sm" onclick="window.open('/print/pedido-impressao.html?id=${p.id}','_blank')">🖨️ Imprimir</button>
+          </div>`;
+        lista.appendChild(card);
+
+        // Carrega os itens em background
+        carregarItensCard(p.id);
+      });
+    }
+
+    async function carregarItensCard(pedidoId) {
+      try {
+        const p = await apiGet(`/pedidos/${pedidoId}`);
+        const itensEl = document.getElementById(`itens-${pedidoId}`);
+        if (!itensEl) return;
+        itensEl.innerHTML = (p.itens || []).map(i => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.88rem">
+            <span>${i.nome_produto} ${i.codigo_produto ? `<span style="color:var(--cinza-escuro);font-size:0.75rem">(${i.codigo_produto})</span>` : ''}</span>
+            <span style="font-weight:700;color:var(--verde);white-space:nowrap;margin-left:0.5rem">${i.quantidade}×</span>
+          </div>`).join('');
+      } catch { /* falha silenciosa */ }
+    }
+
+    async function atualizarStatus(id, status) {
+      try {
+        await apiPatch(`/pedidos/${id}/status`, { status });
+        toast('Status atualizado!');
+        carregarPedidos();
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    carregarPedidos();
+  </script>
+</body>
+</html>

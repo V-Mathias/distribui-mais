@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Gestão de Produtos</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-logo">
+      <img src="../assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <div class="header-usuario">
+      <span id="header-usuario-nome"></span>
+      <span class="badge badge-laranja">Admin</span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout-admin">
+    <aside class="sidebar">
+      <div class="sidebar-secao">Principal</div>
+      <a href="dashboard.html" class="sidebar-link">📊 Dashboard</a>
+      <a href="pedidos.html" class="sidebar-link">📋 Pedidos</a>
+      <div class="sidebar-secao">Gestão</div>
+      <a href="clientes.html" class="sidebar-link">👥 Clientes</a>
+      <a href="produtos.html" class="sidebar-link ativo">📦 Produtos</a>
+      <div class="sidebar-secao">Produção</div>
+      <a href="producao.html" class="sidebar-link">🏭 Produção</a>
+    </aside>
+
+    <main class="admin-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem">
+        <h1 class="page-title" style="margin-bottom:0">Produtos</h1>
+        <div style="display:flex;gap:0.5rem">
+          <button class="btn btn-ghost" onclick="sincronizarCategorias()" id="btn-sync-cat">
+            🏷️ Sync Categorias
+          </button>
+          <button class="btn btn-primary" onclick="sincronizarBling()" id="btn-sync">
+            🔄 Sincronizar com Bling
+          </button>
+        </div>
+      </div>
+
+      <div class="filtros-bar">
+        <div class="input-busca">
+          <input type="text" id="busca" class="form-control" placeholder="Buscar por nome ou código..." oninput="debounce()">
+        </div>
+        <select id="filtro-categoria" class="form-control" style="width:auto" onchange="carregarProdutos()">
+          <option value="">Todas as categorias</option>
+        </select>
+        <select id="filtro-ativo" class="form-control" style="width:auto" onchange="carregarProdutos()">
+          <option value="true">Ativos</option>
+          <option value="">Todos</option>
+          <option value="false">Inativos</option>
+        </select>
+        <span id="total-span" style="font-size:0.85rem;color:var(--cinza-medio)"></span>
+      </div>
+
+      <div id="loading" class="loading-wrapper"><div class="spinner"></div></div>
+
+      <div class="table-wrapper hidden" id="tabela-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Foto</th>
+              <th>Nome / Código</th>
+              <th>Preço Base</th>
+              <th>Bling ID</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="vazio" class="estado-vazio hidden">
+        <div class="estado-vazio-icon">📦</div>
+        <h3>Nenhum produto encontrado</h3>
+        <p>Clique em "Sincronizar com Bling" para importar os produtos.</p>
+      </div>
+
+      <div id="paginacao" class="paginacao hidden"></div>
+    </main>
+  </div>
+
+  <!-- Modal: Editar Produto -->
+  <div id="modal-produto" class="modal-overlay hidden">
+    <div class="modal" style="max-width:640px">
+      <div class="modal-header">
+        <h2 class="modal-titulo">✏️ Editar Produto</h2>
+        <button class="btn-fechar-modal" onclick="fecharModal()">✕</button>
+      </div>
+
+      <form id="form-produto" onsubmit="salvarProduto(event)">
+        <input type="hidden" id="produto-id">
+
+        <!-- Fotos do produto -->
+        <div class="form-group">
+          <label class="form-label">Fotos do Produto <span style="color:var(--cinza-escuro)">(máximo 3 fotos, 800×800px)</span></label>
+          <div id="fotos-atuais" class="fotos-grid"></div>
+
+          <!-- Área de upload de nova foto -->
+          <div id="upload-area" class="foto-upload-area" style="margin-top:0.75rem"
+            onclick="document.getElementById('input-foto').click()"
+            ondragover="event.preventDefault(); this.classList.add('drag-over')"
+            ondragleave="this.classList.remove('drag-over')"
+            ondrop="handleDrop(event)">
+            <div class="foto-upload-icon">📷</div>
+            <div class="foto-upload-texto">
+              <strong>Clique ou arraste</strong> para adicionar foto<br>
+              <span style="font-size:0.75rem">JPG, PNG ou WebP — max. 5MB por foto</span>
+            </div>
+          </div>
+          <input type="file" id="input-foto" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="uploadFoto(this.files[0])">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group" style="grid-column: 1 / -1">
+            <label class="form-label">Nome <span class="obrigatorio">*</span></label>
+            <input type="text" id="p-nome" class="form-control" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Descrição</label>
+          <textarea id="p-descricao" class="form-control" rows="3" placeholder="Descrição do produto..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Preço Base (R$)</label>
+            <input type="number" id="p-preco" class="form-control" step="0.01" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select id="p-ativo" class="form-control">
+              <option value="true">Ativo</option>
+              <option value="false">Inativo</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="erro-produto" class="form-error hidden"></div>
+
+        <div class="modal-acoes">
+          <button type="button" class="btn btn-ghost" onclick="fecharModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Produto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!exigirAdmin()) throw new Error('Não autorizado');
+    inicializarHeader();
+
+    let pagina = 1, totalPaginas = 1, timerBusca = null;
+    let produtoIdAtual = null;
+
+    function debounce() {
+      clearTimeout(timerBusca);
+      timerBusca = setTimeout(() => { pagina = 1; carregarProdutos(); }, 400);
+    }
+
+    async function carregarProdutos() {
+      document.getElementById('loading').classList.remove('hidden');
+      document.getElementById('tabela-wrapper').classList.add('hidden');
+      document.getElementById('vazio').classList.add('hidden');
+
+      const params = new URLSearchParams({
+        pagina, limite: 30,
+        busca: document.getElementById('busca').value,
+        ativo: document.getElementById('filtro-ativo').value,
+        categoriaId: document.getElementById('filtro-categoria').value
+      });
+
+      try {
+        const dados = await apiGet(`/produtos?${params}`);
+        totalPaginas = dados.totalPaginas || 1;
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('total-span').textContent = `${dados.total} produto${dados.total !== 1 ? 's' : ''}`;
+
+        if (!dados.dados?.length) {
+          document.getElementById('vazio').classList.remove('hidden');
+          return;
+        }
+
+        document.getElementById('tabela-wrapper').classList.remove('hidden');
+        document.getElementById('tbody').innerHTML = dados.dados.map(p => {
+          const foto = p.fotos?.[0]
+            ? `/uploads/produtos/${p.fotos[0].filename}`
+            : (p.foto_url || null);
+          return `<tr>
+            <td>
+              ${foto
+                ? `<img src="${foto}" alt="${p.nome}" style="width:44px;height:44px;object-fit:cover;border-radius:4px" onerror="this.outerHTML='<div style=width:44px;height:44px;background:var(--bg-input);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro)>📦</div>'">`
+                : `<div style="width:44px;height:44px;background:var(--bg-input);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro)">📦</div>`
+              }
+            </td>
+            <td>
+              <div style="font-weight:600">${p.nome}</div>
+              ${p.codigo ? `<div style="font-size:0.75rem;color:var(--cinza-escuro)">Cód: ${p.codigo}</div>` : ''}
+              <div style="font-size:0.72rem;color:var(--cinza-escuro)">${p.fotos?.length || 0} foto(s)</div>
+            </td>
+            <td style="font-weight:600;color:var(--verde)">${formatarDinheiro(p.preco_base)}</td>
+            <td style="font-size:0.8rem;color:var(--cinza-medio)">${p.bling_id || '—'}</td>
+            <td>${p.ativo ? '<span class="badge badge-verde">Ativo</span>' : '<span class="badge badge-cinza">Inativo</span>'}</td>
+            <td>
+              <button class="btn btn-ghost btn-sm" onclick="abrirModalProduto(${p.id})">✏️ Editar</button>
+            </td>
+          </tr>`;
+        }).join('');
+
+        if (totalPaginas > 1) {
+          renderizarPaginacao();
+          document.getElementById('paginacao').classList.remove('hidden');
+        }
+      } catch(e) {
+        toast(e.message, 'erro');
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    // Carrega categorias no filtro
+    async function carregarCategorias() {
+      try {
+        const cats = await apiGet('/categorias');
+        if (!cats.length) return;
+        const sel = document.getElementById('filtro-categoria');
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.nome;
+          sel.appendChild(opt);
+        });
+      } catch { /* silencioso — filtro fica com "Todas as categorias" */ }
+    }
+
+    // Sincroniza categorias com o Bling
+    async function sincronizarCategorias() {
+      const btn = document.getElementById('btn-sync-cat');
+      btn.disabled = true;
+      btn.textContent = '⏳ Sincronizando...';
+      try {
+        const resp = await apiGet('/categorias/sincronizar');
+        toast(resp.mensagem, 'sucesso');
+        document.getElementById('filtro-categoria').innerHTML = '<option value="">Todas as categorias</option>';
+        carregarCategorias();
+      } catch(e) {
+        toast(e.message, 'erro');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🏷️ Sync Categorias';
+      }
+    }
+
+    // Sincroniza produtos com o Bling
+    async function sincronizarBling() {
+      const btn = document.getElementById('btn-sync');
+      btn.disabled = true;
+      btn.textContent = '⏳ Sincronizando...';
+
+      try {
+        const resp = await apiPost('/produtos/sincronizar', {});
+        toast(resp.mensagem, 'sucesso');
+        carregarProdutos();
+      } catch(e) {
+        toast(e.message, 'erro');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔄 Sincronizar com Bling';
+      }
+    }
+
+    // Abre modal de edição do produto
+    async function abrirModalProduto(id) {
+      produtoIdAtual = id;
+      document.getElementById('produto-id').value = id;
+      document.getElementById('erro-produto').classList.add('hidden');
+      document.getElementById('modal-produto').classList.remove('hidden');
+
+      try {
+        const p = await apiGet(`/produtos/${id}`);
+        document.getElementById('p-nome').value = p.nome;
+        document.getElementById('p-descricao').value = p.descricao || '';
+        document.getElementById('p-preco').value = p.preco_base;
+        document.getElementById('p-ativo').value = String(p.ativo);
+
+        renderizarFotos(p.fotos || []);
+
+        // Esconde area de upload se já tem 3 fotos
+        document.getElementById('upload-area').style.display = (p.fotos?.length >= 3) ? 'none' : 'block';
+      } catch(e) {
+        toast(e.message, 'erro');
+        fecharModal();
+      }
+    }
+
+    // Renderiza fotos do produto no modal
+    function renderizarFotos(fotos) {
+      const container = document.getElementById('fotos-atuais');
+      container.innerHTML = fotos.map((f, idx) => `
+        <div class="foto-item" draggable="true" data-id="${f.id}" data-ordem="${idx}">
+          <img src="/uploads/produtos/${f.filename}" alt="Foto ${idx+1}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%230f3460%22/><text x=%2250%22 y=%2255%22 font-size=%2230%22 text-anchor=%22middle%22 fill=%22%2364748b%22>📦</text></svg>'">
+          <div class="foto-item-acoes">
+            ${idx > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="moverFoto(${f.id}, 'esq')" title="Mover para esquerda">◀</button>` : ''}
+            <button type="button" class="btn btn-danger btn-sm" onclick="removerFoto(${f.id}, '${f.filename}')" title="Remover">🗑️</button>
+            ${idx < fotos.length - 1 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="moverFoto(${f.id}, 'dir')" title="Mover para direita">▶</button>` : ''}
+          </div>
+        </div>`).join('');
+    }
+
+    // Upload de nova foto
+    async function uploadFoto(file) {
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('foto', file);
+
+      try {
+        const resp = await apiUpload(`/produtos/${produtoIdAtual}/fotos`, formData);
+        toast('Foto adicionada com sucesso!');
+
+        // Recarrega o produto para ver as fotos atualizadas
+        const p = await apiGet(`/produtos/${produtoIdAtual}`);
+        renderizarFotos(p.fotos || []);
+        document.getElementById('upload-area').style.display = (p.fotos?.length >= 3) ? 'none' : 'block';
+        document.getElementById('input-foto').value = '';
+
+        // Atualiza a tabela em background
+        carregarProdutos();
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) uploadFoto(file);
+    }
+
+    // Remove foto do produto
+    async function removerFoto(fotoId, filename) {
+      if (!confirm('Remover esta foto?')) return;
+      try {
+        await apiDelete(`/produtos/${produtoIdAtual}/fotos/${fotoId}`);
+        toast('Foto removida!');
+        const p = await apiGet(`/produtos/${produtoIdAtual}`);
+        renderizarFotos(p.fotos || []);
+        document.getElementById('upload-area').style.display = (p.fotos?.length >= 3) ? 'none' : 'block';
+        carregarProdutos();
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    // Reordena fotos (mover esq/dir)
+    async function moverFoto(fotoId, direcao) {
+      const itens = Array.from(document.querySelectorAll('.foto-item'));
+      const ids = itens.map(i => parseInt(i.dataset.id));
+      const idx = ids.indexOf(fotoId);
+      if (direcao === 'esq' && idx > 0) {
+        [ids[idx], ids[idx-1]] = [ids[idx-1], ids[idx]];
+      } else if (direcao === 'dir' && idx < ids.length - 1) {
+        [ids[idx], ids[idx+1]] = [ids[idx+1], ids[idx]];
+      }
+
+      try {
+        await apiPatch(`/produtos/${produtoIdAtual}/fotos/ordem`, { ordem: ids });
+        const p = await apiGet(`/produtos/${produtoIdAtual}`);
+        renderizarFotos(p.fotos || []);
+      } catch(e) {
+        toast(e.message, 'erro');
+      }
+    }
+
+    // Salva edições do produto
+    async function salvarProduto(e) {
+      e.preventDefault();
+      const erroEl = document.getElementById('erro-produto');
+      erroEl.classList.add('hidden');
+
+      const id = document.getElementById('produto-id').value;
+      const dados = {
+        nome: document.getElementById('p-nome').value,
+        descricao: document.getElementById('p-descricao').value || null,
+        precoBase: parseFloat(document.getElementById('p-preco').value) || 0,
+        ativo: document.getElementById('p-ativo').value === 'true'
+      };
+
+      try {
+        await apiPut(`/produtos/${id}`, dados);
+        toast('Produto atualizado com sucesso!');
+        fecharModal();
+        carregarProdutos();
+      } catch(err) {
+        erroEl.textContent = err.message;
+        erroEl.classList.remove('hidden');
+      }
+    }
+
+    function fecharModal() {
+      document.getElementById('modal-produto').classList.add('hidden');
+      produtoIdAtual = null;
+    }
+
+    document.getElementById('modal-produto').addEventListener('click', e => {
+      if (e.target === e.currentTarget) fecharModal();
+    });
+
+    function renderizarPaginacao() {
+      const el = document.getElementById('paginacao');
+      let h = `<button class="paginacao-btn" onclick="mudarPag(${pagina-1})" ${pagina===1?'disabled':''}>‹</button>`;
+      for (let i=1;i<=totalPaginas;i++) h += `<button class="paginacao-btn ${i===pagina?'ativo':''}" onclick="mudarPag(${i})">${i}</button>`;
+      h += `<button class="paginacao-btn" onclick="mudarPag(${pagina+1})" ${pagina===totalPaginas?'disabled':''}>›</button>`;
+      el.innerHTML = h;
+    }
+
+    function mudarPag(p) { if(p<1||p>totalPaginas) return; pagina=p; carregarProdutos(); window.scrollTo(0,0); }
+
+    carregarCategorias();
+    carregarProdutos();
+  </script>
+</body>
+</html>
