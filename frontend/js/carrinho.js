@@ -25,6 +25,11 @@ function adicionarAoCarrinho(produto, quantidade = 1) {
 
   if (idx >= 0) {
     itens[idx].quantidade += quantidade;
+    if (!itens[idx].foto) {
+      itens[idx].foto = produto.fotos && produto.fotos[0]
+        ? `/uploads/produtos/${produto.fotos[0].filename}`
+        : (produto.foto_url || null);
+    }
   } else {
     itens.push({
       produtoId: produto.id,
@@ -33,7 +38,7 @@ function adicionarAoCarrinho(produto, quantidade = 1) {
       codigo: produto.codigo,
       precoUnitario: parseFloat(produto.preco_base),
       quantidade,
-      foto: produto.fotos && produto.fotos[0] ? `/uploads/produtos/${produto.fotos[0].filename}` : null
+      foto: produto.fotos && produto.fotos[0] ? `/uploads/produtos/${produto.fotos[0].filename}` : (produto.foto_url || null)
     });
   }
 
@@ -86,14 +91,15 @@ function calcularTotais(itens, descontoPercentual = 0) {
 
 // Atualiza o badge do botão flutuante do carrinho
 function atualizarBadgeCarrinho() {
-  const badge = document.getElementById('carrinho-badge');
-  if (!badge) return;
-
   const itens = getCarrinho();
   const total = itens.reduce((acc, i) => acc + i.quantidade, 0);
 
-  badge.textContent = total;
-  badge.style.display = total > 0 ? 'flex' : 'none';
+  ['carrinho-badge', 'carrinho-badge-nav'].forEach(id => {
+    const badge = document.getElementById(id);
+    if (!badge) return;
+    badge.textContent = total;
+    badge.style.display = total > 0 ? 'flex' : 'none';
+  });
 }
 
 // Renderiza o painel lateral do carrinho
@@ -113,10 +119,12 @@ function renderizarCarrinho() {
         <p>Seu carrinho está vazio.<br>Adicione produtos do catálogo.</p>
       </div>`;
   } else {
-    lista.innerHTML = itens.map(item => `
+    lista.innerHTML = itens.map(item => {
+      const imgSrc = item.foto || (item.blingProdutoId ? `/uploads/produtos/${item.blingProdutoId}.jpg` : null);
+      return `
       <div class="carrinho-item">
-        ${item.foto
-          ? `<img src="${item.foto}" alt="${item.nome}" class="carrinho-item-foto" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%230f3460%22/></svg>'">`
+        ${imgSrc
+          ? `<img src="${imgSrc}" alt="${item.nome}" class="carrinho-item-foto" onerror="this.outerHTML='<div class=carrinho-item-foto style=background:var(--bg-input);display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro)>📦</div>'">`
           : `<div class="carrinho-item-foto" style="background:var(--bg-input);display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro)">📦</div>`
         }
         <div class="carrinho-item-info">
@@ -132,7 +140,8 @@ function renderizarCarrinho() {
           </div>
         </div>
         <button class="btn-remover-item" onclick="removerItem(${item.produtoId})" title="Remover">✕</button>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
   // Totais
@@ -178,11 +187,37 @@ function removerItem(produtoId) {
   renderizarCarrinho();
 }
 
+// Busca fotos da API para itens do carrinho que não têm foto salva
+async function enriquecerFotosCarrinho() {
+  const itens = getCarrinho();
+  const semFoto = itens.filter(i => !i.foto);
+  if (!semFoto.length) return false;
+
+  let atualizou = false;
+  await Promise.all(semFoto.map(async item => {
+    try {
+      const produto = await apiGet(`/produtos/${item.produtoId}`);
+      const foto = produto.fotos && produto.fotos[0]
+        ? `/uploads/produtos/${produto.fotos[0].filename}`
+        : (produto.foto_url || null);
+      if (foto) {
+        item.foto = foto;
+        atualizou = true;
+      }
+    } catch {}
+  }));
+
+  if (atualizou) salvarCarrinho(itens);
+  return atualizou;
+}
+
 // Abre e fecha o painel do carrinho
-function abrirCarrinho() {
+async function abrirCarrinho() {
   document.getElementById('carrinho-painel')?.classList.add('aberto');
   document.getElementById('carrinho-overlay')?.classList.add('visivel');
   renderizarCarrinho();
+  const atualizou = await enriquecerFotosCarrinho();
+  if (atualizou) renderizarCarrinho();
 }
 
 function fecharCarrinho() {

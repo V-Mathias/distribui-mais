@@ -6,12 +6,13 @@ const blingService = require('../services/bling');
 
 // Formas de pagamento e respectivos descontos
 const FORMAS_PAGAMENTO = {
-  'a_vista':             { label: 'PIX',              desconto: 5 },
-  'antecipado_7':        { label: 'Boleto 7 dias',    desconto: 3 },
-  'antecipado_14':       { label: 'Boleto 14 dias',   desconto: 2 },
-  'prazo_21':            { label: 'Boleto 21 dias',   desconto: 0 },
-  'prazo_28':            { label: 'Boleto 28 dias',   desconto: 0 },
-  'condicoes_especiais': { label: 'Cartão de crédito',desconto: 0 }
+  'a_vista':             { label: 'PIX',                desconto: 5 },
+  'antecipado_7':        { label: 'Boleto 7 dias',      desconto: 3 },
+  'antecipado_14':       { label: 'Boleto 14 dias',     desconto: 2 },
+  'prazo_21':            { label: 'Boleto 21 dias',     desconto: 0 },
+  'prazo_28':            { label: 'Boleto 28 dias',     desconto: 0 },
+  'fechamento_30':       { label: 'Boleto Fechamento',  desconto: 0 },
+  'condicoes_especiais': { label: 'Cartão de crédito',  desconto: 0 }
 };
 
 // Status permitidos por tipo de usuário
@@ -77,7 +78,8 @@ async function criar(req, res) {
         codigoProduto: produto.codigo,
         quantidade: qtd,
         precoUnitario: preco,
-        subtotal: subItem
+        subtotal: subItem,
+        observacoes: item.observacoes || null
       });
     }
 
@@ -129,11 +131,14 @@ async function enviarParaBling(pedido, cliente, itens, total, formaPagamento) {
     return;
   }
 
+  const descontoPercentual = FORMAS_PAGAMENTO[formaPagamento]?.desconto || 0;
+
   const pedidoBling = await blingService.criarPedido({
     blingClienteId: cliente.bling_id,
     nomeCliente: cliente.nome,
     tabelaPrecoId: cliente.tabela_preco_bling_id,
     formaPagamento,
+    descontoPercentual,
     total,
     itens: itens.map(i => ({
       blingProdutoId: i.blingProdutoId,
@@ -150,7 +155,7 @@ async function enviarParaBling(pedido, cliente, itens, total, formaPagamento) {
 
 // Lista pedidos (admin vê todos, cliente vê os seus)
 async function listar(req, res) {
-  const { pagina = 1, limite = 20, dataInicio, dataFim, clienteId, status } = req.query;
+  const { pagina = 1, limite = 20, dataInicio, dataFim, clienteId, status, busca } = req.query;
   const usuario = req.usuario;
 
   try {
@@ -159,7 +164,8 @@ async function listar(req, res) {
       limite: parseInt(limite),
       dataInicio: dataInicio || null,
       dataFim: dataFim || null,
-      status: status || null
+      status: status || null,
+      busca: busca || null
     };
 
     if (usuario.tipo === 'cliente') {

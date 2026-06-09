@@ -15,7 +15,7 @@
       <span class="header-logo-texto">Distribui<span>+</span></span>
     </div>
     <div class="header-usuario">
-      <span id="header-usuario-nome"></span>
+      <button class="btn btn-ghost btn-sm" title="Copiar link do sistema" onclick="navigator.clipboard.writeText('https://pedidos.reidokit.com.br').then(()=>toast('Link copiado!')).catch(()=>toast('Erro ao copiar','erro'))">🔗 Link</button>
       <span class="badge badge-laranja">Admin</span>
       <button class="btn-sair" id="btn-sair">Sair</button>
     </div>
@@ -29,6 +29,7 @@
       <div class="sidebar-secao">Gestão</div>
       <a href="clientes.html" class="sidebar-link ativo">👥 Clientes</a>
       <a href="produtos.html" class="sidebar-link">📦 Produtos</a>
+      <a href="grupos.html" class="sidebar-link">🗂️ Grupos</a>
       <div class="sidebar-secao">Produção</div>
       <a href="producao.html" class="sidebar-link">🏭 Produção</a>
     </aside>
@@ -162,6 +163,10 @@
               <label for="fp-prazo_28" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Boleto 28 dias (sem desconto)</label>
             </div>
             <div style="display:flex;align-items:center;gap:0.5rem">
+              <input type="checkbox" id="fp-fechamento_30" value="fechamento_30" class="fp-check" onclick="event.stopPropagation()">
+              <label for="fp-fechamento_30" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Boleto Fechamento (sem desconto)</label>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem">
               <input type="checkbox" id="fp-condicoes_especiais" value="condicoes_especiais" class="fp-check" onclick="event.stopPropagation()">
               <label for="fp-condicoes_especiais" style="cursor:pointer;font-size:0.88rem;margin:0;font-weight:normal">Cartão de crédito (via atendente)</label>
             </div>
@@ -178,44 +183,36 @@
 
   <!-- Modal: Importar do Bling -->
   <div id="modal-importar" class="modal-overlay hidden">
-    <div class="modal">
+    <div class="modal" style="max-width:460px">
       <div class="modal-header">
-        <h2 class="modal-titulo">⬇️ Importar Clientes do Bling</h2>
-        <button class="btn-fechar-modal" onclick="fecharModalImportar()">✕</button>
+        <h2 class="modal-titulo">⬇️ Importar do Bling</h2>
+        <button class="btn-fechar-modal" id="btn-fechar-imp" onclick="fecharModalImportar()">✕</button>
       </div>
 
-      <div style="background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.3);border-radius:var(--radius-sm);padding:0.875rem;margin-bottom:1.25rem;font-size:0.85rem;color:var(--cinza-medio)">
-        Os clientes importados do Bling receberão uma <strong style="color:var(--laranja)">senha temporária</strong> gerada automaticamente.
-        Você deve enviar a senha para cada cliente via WhatsApp.
-      </div>
-
-      <form id="form-importar" onsubmit="executarImportacao(event)">
-        <div class="form-group">
-          <label class="form-label">Tipo de Cliente no Bling <span class="obrigatorio">*</span></label>
-          <input type="text" id="imp-tipo" class="form-control" placeholder="Ex: Varejista, Revendedor..." required>
-          <div style="font-size:0.78rem;color:var(--cinza-escuro);margin-top:0.3rem">
-            Deve ser exatamente o tipo cadastrado no Bling.
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Forma de Pagamento</label>
-            <select id="imp-pagamento" class="form-control">
-              <option value="">Carregando...</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">ID Tabela de Preço (Bling)</label>
-            <input type="number" id="imp-tabela-id" class="form-control" placeholder="ID da tabela">
-          </div>
-        </div>
-        <div id="erro-importar" class="form-error hidden"></div>
-        <div id="resultado-importar" class="hidden" style="margin-bottom:1rem"></div>
+      <!-- Estado inicial -->
+      <div id="imp-inicial">
+        <p style="color:var(--cinza-medio);font-size:0.88rem;margin-bottom:1.25rem">
+          Importa automaticamente <strong>todos os clientes</strong> e seus endereços do Bling.
+          Novos clientes recebem uma senha temporária gerada automaticamente.
+        </p>
         <div class="modal-acoes">
-          <button type="button" class="btn btn-ghost" onclick="fecharModalImportar()">Fechar</button>
-          <button type="submit" id="btn-importar" class="btn btn-primary">Importar Clientes</button>
+          <button class="btn btn-ghost" onclick="fecharModalImportar()">Cancelar</button>
+          <button class="btn btn-primary" onclick="iniciarImportacao()">Importar Tudo</button>
         </div>
-      </form>
+      </div>
+
+      <!-- Progresso -->
+      <div id="imp-progresso" class="hidden">
+        <div id="imp-etapa" style="font-size:0.88rem;font-weight:600;margin-bottom:0.75rem;color:var(--cinza-claro)">Iniciando...</div>
+        <div style="background:rgba(255,255,255,0.08);border-radius:100px;height:10px;overflow:hidden;margin-bottom:0.4rem">
+          <div id="imp-barra" style="height:100%;background:var(--laranja);border-radius:100px;width:0%;transition:width 0.5s ease"></div>
+        </div>
+        <div id="imp-subtexto" style="font-size:0.82rem;color:var(--cinza-medio);margin-bottom:1.25rem">Aguarde...</div>
+        <div id="imp-resultado" class="hidden" style="margin-bottom:1rem"></div>
+        <div id="imp-acoes-fim" class="hidden modal-acoes">
+          <button class="btn btn-primary" onclick="fecharModalImportar()">Fechar</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -253,6 +250,7 @@
       { id: 'antecipado_14',       descricao: 'Boleto 14 dias (2% desconto)' },
       { id: 'prazo_21',            descricao: 'Boleto 21 dias' },
       { id: 'prazo_28',            descricao: 'Boleto 28 dias' },
+      { id: 'fechamento_30',       descricao: 'Boleto Fechamento' },
       { id: 'condicoes_especiais', descricao: 'Condições especiais' }
     ];
 
@@ -260,7 +258,6 @@
       const html = `<option value="">Selecione...</option>` +
         FORMAS_PAGAMENTO_ESTATICAS.map(f => `<option value="${f.id}">${f.descricao}</option>`).join('');
       document.getElementById('c-pagamento').innerHTML = html;
-      document.getElementById('imp-pagamento').innerHTML = html;
     }
 
     carregarFormasPagamento();
@@ -449,46 +446,93 @@
 
     // Modal de importação
     function abrirModalImportar() {
-      document.getElementById('form-importar').reset();
-      document.getElementById('erro-importar').classList.add('hidden');
-      document.getElementById('resultado-importar').classList.add('hidden');
+      document.getElementById('imp-inicial').classList.remove('hidden');
+      document.getElementById('imp-progresso').classList.add('hidden');
+      document.getElementById('imp-resultado').classList.add('hidden');
+      document.getElementById('imp-acoes-fim').classList.add('hidden');
+      document.getElementById('btn-fechar-imp').style.display = '';
       document.getElementById('modal-importar').classList.remove('hidden');
     }
 
-    async function executarImportacao(e) {
-      e.preventDefault();
-      const btn = document.getElementById('btn-importar');
-      const erroEl = document.getElementById('erro-importar');
-      const resultEl = document.getElementById('resultado-importar');
+    function _setProgresso(etapa, processados, total) {
+      const pct = total > 0 ? Math.round((processados / total) * 100) : (processados > 0 ? 100 : 0);
+      document.getElementById('imp-barra').style.width = pct + '%';
+      if (etapa === 'clientes') {
+        document.getElementById('imp-etapa').textContent = '📥 Etapa 1/2 — Clientes';
+        document.getElementById('imp-subtexto').textContent =
+          total > 0 ? `Importando clientes... ${processados}/${total} (${pct}%)` : 'Buscando clientes no Bling...';
+      } else {
+        document.getElementById('imp-etapa').textContent = '🗺️ Etapa 2/2 — Endereços';
+        document.getElementById('imp-subtexto').textContent =
+          total > 0 ? `Importando endereços... ${processados}/${total} (${pct}%)` : 'Iniciando importação de endereços...';
+      }
+    }
 
-      btn.disabled = true;
-      btn.textContent = 'Importando...';
-      erroEl.classList.add('hidden');
-      resultEl.classList.add('hidden');
+    function _pollImportacao(url, etapa) {
+      return new Promise(resolve => {
+        function poll() {
+          setTimeout(async () => {
+            try {
+              const s = await apiGet(url);
+              if (s.status === 'em_andamento') {
+                _setProgresso(etapa, s.processados || 0, s.total || 0);
+                poll();
+              } else {
+                resolve(s);
+              }
+            } catch { resolve({ status: 'erro', erro: 'Falha ao consultar status.' }); }
+          }, 1500);
+        }
+        poll();
+      });
+    }
+
+    async function iniciarImportacao() {
+      document.getElementById('imp-inicial').classList.add('hidden');
+      document.getElementById('imp-progresso').classList.remove('hidden');
+      document.getElementById('btn-fechar-imp').style.display = 'none';
+      _setProgresso('clientes', 0, 0);
 
       try {
-        const resp = await apiPost('/clientes/importar', {
-          tipoCliente: document.getElementById('imp-tipo').value,
-          formaPagamento: document.getElementById('imp-pagamento').value || null,
-          tabelaPrecoId: document.getElementById('imp-tabela-id').value ? parseInt(document.getElementById('imp-tabela-id').value) : null
-        });
+        // Etapa 1 — importar clientes
+        await apiPost('/clientes/importar', {});
+        const s1 = await _pollImportacao('/clientes/importar/status', 'clientes');
 
-        resultEl.innerHTML = `
-          <div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:var(--radius-sm);padding:0.875rem">
-            <div style="font-weight:700;color:var(--verde);margin-bottom:0.4rem">✅ ${resp.mensagem}</div>
-            <div style="font-size:0.82rem;color:var(--cinza-medio)">
-              Novos: ${resp.importados} | Atualizados: ${resp.atualizados}
-            </div>
-            ${resp.erros?.length ? `<div style="margin-top:0.4rem;font-size:0.78rem;color:var(--vermelho)">${resp.erros.length} erro(s). Verifique o console.</div>` : ''}
+        // Etapa 2 — importar endereços
+        _setProgresso('enderecos', 0, 0);
+        await apiPost('/clientes/importar-enderecos', {});
+        const s2 = await _pollImportacao('/clientes/importar-enderecos/status', 'enderecos');
+
+        // Resultado final
+        const partes = [];
+        if (s1.status === 'concluida') {
+          partes.push(`✅ ${s1.importados || 0} clientes novos, ${s1.atualizados || 0} atualizados`);
+        } else {
+          partes.push(`❌ Erro ao importar clientes: ${s1.erro || 'desconhecido'}`);
+        }
+        if (s2.status === 'concluida') {
+          const erros = s2.erros?.length ? ` (${s2.erros.length} erro(s))` : '';
+          partes.push(`✅ ${s2.atualizados || 0}/${s2.total || 0} endereços importados${erros}`);
+        } else {
+          partes.push(`⚠️ Endereços: ${s2.status === 'erro' ? s2.erro : 'não importados'}`);
+        }
+
+        document.getElementById('imp-barra').style.width = '100%';
+        document.getElementById('imp-etapa').textContent = '✅ Concluído!';
+        document.getElementById('imp-subtexto').textContent = 'Importação finalizada.';
+        document.getElementById('imp-resultado').innerHTML =
+          `<div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:var(--radius-sm);padding:0.875rem;font-size:0.85rem">
+            ${partes.map(p => `<div style="margin-bottom:0.25rem">${p}</div>`).join('')}
           </div>`;
-        resultEl.classList.remove('hidden');
+        document.getElementById('imp-resultado').classList.remove('hidden');
+        document.getElementById('btn-fechar-imp').style.display = '';
+        document.getElementById('imp-acoes-fim').classList.remove('hidden');
         carregarClientes();
-      } catch(err) {
-        erroEl.textContent = err.message;
-        erroEl.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Importar Clientes';
+      } catch (err) {
+        document.getElementById('imp-etapa').textContent = '❌ Erro';
+        document.getElementById('imp-subtexto').textContent = err.message;
+        document.getElementById('btn-fechar-imp').style.display = '';
+        document.getElementById('imp-acoes-fim').classList.remove('hidden');
       }
     }
 

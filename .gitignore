@@ -15,3 +15,16 @@ Thumbs.db
 # Editor
 .vscode/settings.json
 *.swp
+
+# Uploads de clientes (fotos de produtos reais)
+backend/uploads/
+
+# Claude Code
+.claude/
+
+# Arquivos de deploy
+*.tar.gz
+*.pem
+
+# Tokens gerados
+backend/gerar-token-*.js

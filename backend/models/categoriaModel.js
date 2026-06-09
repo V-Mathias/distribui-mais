@@ -13,10 +13,18 @@ async function upsert(dados) {
   return resultado.rows[0];
 }
 
-async function listar() {
-  const resultado = await db.query(
-    'SELECT * FROM categorias ORDER BY nome ASC'
-  );
+async function listar({ somenteComProdutos = false } = {}) {
+  let query;
+  if (somenteComProdutos) {
+    query = `SELECT DISTINCT c.*
+             FROM categorias c
+             INNER JOIN produtos p ON p.categoria_id = c.id
+             WHERE p.ativo = true
+             ORDER BY c.nome ASC`;
+  } else {
+    query = 'SELECT * FROM categorias ORDER BY nome ASC';
+  }
+  const resultado = await db.query(query);
   return resultado.rows;
 }
 

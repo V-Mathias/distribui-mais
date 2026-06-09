@@ -16,8 +16,8 @@
       <span class="header-logo-texto">Distribui<span>+</span></span>
     </div>
     <div class="header-usuario">
-      <span id="header-usuario-nome"></span>
-      <span class="badge badge-laranja" style="margin-left:0.25rem">Admin</span>
+      <button class="btn btn-ghost btn-sm" title="Copiar link do sistema" onclick="navigator.clipboard.writeText('https://pedidos.reidokit.com.br').then(()=>toast('Link copiado!')).catch(()=>toast('Erro ao copiar','erro'))">🔗 Link</button>
+      <span class="badge badge-laranja">Admin</span>
       <button class="btn-sair" id="btn-sair">Sair</button>
     </div>
   </header>
@@ -32,6 +32,7 @@
       <div class="sidebar-secao">Gestão</div>
       <a href="clientes.html" class="sidebar-link">👥 Clientes</a>
       <a href="produtos.html" class="sidebar-link">📦 Produtos</a>
+      <a href="grupos.html" class="sidebar-link">🗂️ Grupos</a>
       <div class="sidebar-secao">Produção</div>
       <a href="producao.html" class="sidebar-link">🏭 Produção</a>
     </aside>

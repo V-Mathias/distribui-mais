@@ -73,6 +73,11 @@ async function api(endpoint, opcoes = {}) {
       return;
     }
 
+    const contentType = resposta.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(`Servidor retornou resposta inesperada (${resposta.status}). Tente novamente.`);
+    }
+
     const dados = await resposta.json();
 
     if (!resposta.ok) {
@@ -184,12 +189,13 @@ function formatarCpfCnpj(valor) {
 
 // Formas de pagamento e seus descontos
 const FORMAS_PAGAMENTO = [
-  { valor: 'a_vista',            label: 'PIX',              desconto: 5  },
-  { valor: 'antecipado_7',       label: 'Boleto 7 dias',    desconto: 3  },
-  { valor: 'antecipado_14',      label: 'Boleto 14 dias',   desconto: 2  },
-  { valor: 'prazo_21',           label: 'Boleto 21 dias',   desconto: 0  },
-  { valor: 'prazo_28',           label: 'Boleto 28 dias',   desconto: 0  },
-  { valor: 'condicoes_especiais',label: 'Cartão de crédito',desconto: 0  }
+  { valor: 'a_vista',            label: 'PIX',                desconto: 5  },
+  { valor: 'antecipado_7',       label: 'Boleto 7 dias',      desconto: 3  },
+  { valor: 'antecipado_14',      label: 'Boleto 14 dias',     desconto: 2  },
+  { valor: 'prazo_21',           label: 'Boleto 21 dias',     desconto: 0  },
+  { valor: 'prazo_28',           label: 'Boleto 28 dias',     desconto: 0  },
+  { valor: 'fechamento_30',      label: 'Boleto Fechamento',  desconto: 0  },
+  { valor: 'condicoes_especiais',label: 'Cartão de crédito',  desconto: 0  }
 ];
 
 function getFormaPagamento(valor) {

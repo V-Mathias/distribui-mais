@@ -1,5 +1,6 @@
 const categoriaModel = require('../models/categoriaModel');
 const blingService = require('../services/bling');
+const db = require('../database');
 
 async function sincronizar(req, res) {
   try {
@@ -8,6 +9,20 @@ async function sincronizar(req, res) {
     if (!categorias || categorias.length === 0) {
       return res.json({ mensagem: 'Nenhuma categoria encontrada no Bling.', sincronizadas: 0 });
     }
+
+    const blingIds = categorias.map(c => c.id);
+
+    // Zera categoria_id dos produtos que apontam para categorias removidas do Bling
+    await db.query(
+      'UPDATE produtos SET categoria_id = NULL WHERE categoria_id IN (SELECT id FROM categorias WHERE bling_id <> ALL($1))',
+      [blingIds]
+    );
+
+    // Remove categorias que não existem mais no Bling
+    const removidas = await db.query(
+      'DELETE FROM categorias WHERE bling_id <> ALL($1)',
+      [blingIds]
+    );
 
     let sincronizadas = 0;
     const erros = [];
@@ -26,8 +41,9 @@ async function sincronizar(req, res) {
     }
 
     res.json({
-      mensagem: `${sincronizadas} categorias sincronizadas com sucesso!`,
+      mensagem: `${sincronizadas} categorias sincronizadas${removidas.rowCount > 0 ? `, ${removidas.rowCount} removidas` : ''}.`,
       sincronizadas,
+      removidas: removidas.rowCount,
       erros: erros.length > 0 ? erros : undefined
     });
   } catch (erro) {
@@ -38,7 +54,8 @@ async function sincronizar(req, res) {
 
 async function listar(req, res) {
   try {
-    const categorias = await categoriaModel.listar();
+    const somenteComProdutos = req.query.somenteComProdutos === 'true';
+    const categorias = await categoriaModel.listar({ somenteComProdutos });
     res.json(categorias);
   } catch (erro) {
     console.error('Erro ao listar categorias:', erro);

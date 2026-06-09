@@ -3,8 +3,8 @@
 module.exports = {
   apps: [{
     name: 'distribui-mais',
-    script: './backend/server.js',
-    cwd: '/var/www/distribui-mais',
+    script: './server.js',
+    cwd: '/var/www/distribui-mais/backend',
     instances: 1,
     autorestart: true,
     watch: false,

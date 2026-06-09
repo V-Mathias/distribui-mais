@@ -5,6 +5,10 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+
+const { isAdmin } = require('./middleware/auth');
+const { renovarToken, agendarRenovacaoProativa } = require('./services/bling');
 
 const app = express();
 const PORTA = process.env.PORT || 3000;
@@ -48,9 +52,36 @@ app.use('/uploads', express.static(uploadDir));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/clientes', require('./routes/clientes'));
 app.use('/api/produtos', require('./routes/produtos'));
+app.use('/api/grupos', require('./routes/grupos'));
 app.use('/api/categorias', require('./routes/categorias'));
 app.use('/api/formas-pagamento', require('./routes/formasPagamento'));
 app.use('/api/pedidos', require('./routes/pedidos'));
+
+// Endpoint admin para renovar token do Bling manualmente
+app.get('/api/admin/renovar-token-bling', isAdmin, async (req, res) => {
+  try {
+    await renovarToken();
+    res.json({ mensagem: 'Token do Bling renovado com sucesso.' });
+  } catch (erro) {
+    console.error('[Bling] Falha na renovação manual via endpoint:', erro.message);
+    res.status(500).json({ mensagem: `Falha ao renovar token: ${erro.message}` });
+  }
+});
+
+// QZ Tray — assina requisições com a chave privada do servidor
+app.post('/api/qz/sign', (req, res) => {
+  const { request } = req.body;
+  if (!request) return res.status(400).json({ erro: 'request obrigatorio' });
+  try {
+    const keyPath = path.join(__dirname, 'qz-private.pem');
+    const privateKey = fs.readFileSync(keyPath, 'utf8');
+    const sign = crypto.createSign('SHA512');
+    sign.update(request);
+    res.json({ signature: sign.sign(privateKey, 'base64') });
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
 
 // Rota de verificação de saúde do servidor
 app.get('/api/health', (req, res) => {
@@ -98,6 +129,11 @@ app.listen(PORTA, () => {
   console.log(`\n🚀 Distribui+ rodando na porta ${PORTA}`);
   console.log(`   Ambiente: ${process.env.NODE_ENV || 'development'}`);
   console.log(`   Desenvolvido pela 290 Digital\n`);
+
+  // Renova o token do Bling proativamente a cada 4 horas
+  // Em falha: retry a cada 30min + alertas WhatsApp na 2ª e 6ª falha
+  agendarRenovacaoProativa();
+  console.log('[Bling] Renovação automática agendada (4h / retry 30min / alertas WhatsApp)');
 });
 
 module.exports = app;

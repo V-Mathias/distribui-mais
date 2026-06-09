@@ -2,236 +2,309 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pedido — Impressão</title>
+  <title>Pedido - Impressao</title>
+  <script src="/js/qz-tray.js"></script>
+  <script src="/js/qztray.js"></script>
   <style>
+    @page { size: 80mm auto; margin: 2mm; }
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
       font-family: 'Courier New', Courier, monospace;
       font-size: 11px;
-      background: #fff;
-      color: #000;
-      width: 80mm;
-      padding: 4mm 3mm;
+      background: white;
+      color: black;
+      width: 76mm;
+      padding: 2mm 0;
+      color-scheme: light;
+      forced-color-adjust: none;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
     }
 
     .centro { text-align: center; }
-    .bold { font-weight: bold; }
-    .linha { border-top: 1px dashed #000; margin: 4px 0; }
-    .linha-solida { border-top: 1px solid #000; margin: 4px 0; }
-    .row { display: flex; justify-content: space-between; margin: 2px 0; }
-    .row .dir { text-align: right; flex-shrink: 0; max-width: 50%; }
-    .row .esq { flex: 1; word-break: break-word; }
+    .bold   { font-weight: bold; }
 
-    table { width: 100%; border-collapse: collapse; }
-    table th { font-weight: bold; border-bottom: 1px solid #000; padding: 2px 0; font-size: 10px; text-align: left; }
-    table td { padding: 2px 0; font-size: 10px; vertical-align: top; }
-    table td.num { text-align: right; white-space: nowrap; padding-left: 4px; }
-    .word-break { word-break: break-all; }
+    .linha {
+      border-top: 1px dashed black;
+      margin: 3px 0;
+    }
+    .linha-solida {
+      border-top: 1px solid black;
+      margin: 3px 0;
+    }
+
+    .secao {
+      font-weight: bold;
+      font-size: 10px;
+      margin: 4px 0 2px;
+    }
+
+    .item-wrap { margin-bottom: 4px; page-break-inside: avoid; }
 
     .btn-imprimir {
       display: block;
-      margin: 10px auto;
-      padding: 8px 20px;
-      background: #1a1a2e;
-      color: #fff;
-      border: none;
-      border-radius: 4px;
+      margin: 8mm auto 0;
+      padding: 2mm 5mm;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 12px;
       cursor: pointer;
-      font-size: 13px;
     }
-    .btn-imprimir:hover { background: #16213e; }
-    .tela-carregando { text-align: center; padding: 20px; font-family: sans-serif; }
-    .no-print { }
 
     @media print {
-      body { width: 80mm; }
-      @page { margin: 2mm; size: 80mm auto; }
       .no-print { display: none !important; }
+      * { box-shadow: none !important; text-shadow: none !important; }
+
+      /* Impressoras térmicas Epson: desabilitar antialiasing e garantir preto puro */
+      html {
+        -webkit-font-smoothing: none;
+        font-smooth: never;
+      }
+      body {
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color: #000000 !important;
+        background: #ffffff !important;
+      }
+      .linha, .linha-solida {
+        border-color: #000000 !important;
+      }
     }
   </style>
 </head>
 <body>
 
-  <div class="tela-carregando no-print" id="loading">Carregando pedido...</div>
-  <div id="conteudo" style="display:none">
-
-    <!-- Cabeçalho -->
-    <div class="centro bold" style="font-size:13px;letter-spacing:0.05em">REI DO KIT</div>
-    <div class="centro" style="font-size:9px;margin-top:1px">COMERCIO DE PRODUTOS ALIMENTICIOS LTDA</div>
-    <div class="centro" style="font-size:9px">CNPJ: 17.261.963/0001-41</div>
-    <div class="centro" style="font-size:9px">Tel: (11) 3974-2317</div>
-    <div class="centro" style="font-size:9px">Rua Loureiro de Apolo, 81</div>
-    <div class="centro" style="font-size:9px">Jd. Cidade Pirituba - São Paulo/SP</div>
-
-    <div class="linha-solida" style="margin:6px 0"></div>
-
-    <!-- Dados do pedido -->
-    <div class="row"><span class="esq bold">PEDIDO Nº</span><span class="dir bold" id="p-numero"></span></div>
-    <div class="row"><span class="esq">Data/Hora</span><span class="dir" id="p-data"></span></div>
-
-    <div class="linha"></div>
-
-    <!-- Dados do cliente -->
-    <div class="bold" style="margin-bottom:2px">CLIENTE</div>
-    <div id="p-cliente-nome" class="word-break"></div>
-    <div id="p-cliente-cpf"></div>
-    <div id="p-cliente-tel"></div>
-    <div id="p-cliente-end" class="word-break" style="font-size:10px"></div>
-
-    <div class="linha"></div>
-
-    <!-- Itens -->
-    <table>
-      <thead>
-        <tr>
-          <th>PRODUTO</th>
-          <th class="num" style="text-align:right">QTD</th>
-          <th class="num" style="text-align:right">UNIT</th>
-          <th class="num" style="text-align:right">TOTAL</th>
-        </tr>
-      </thead>
-      <tbody id="p-itens"></tbody>
-    </table>
-
-    <div class="linha"></div>
-
-    <!-- Totais -->
-    <div class="row"><span class="esq">Subtotal</span><span class="dir" id="p-subtotal"></span></div>
-    <div id="p-desconto-row" class="row" style="display:none"><span class="esq" id="p-desconto-label"></span><span class="dir" id="p-desconto-valor"></span></div>
-    <div class="linha-solida"></div>
-    <div class="row bold" style="font-size:13px"><span class="esq">TOTAL</span><span class="dir" id="p-total"></span></div>
-
-    <div class="linha"></div>
-
-    <!-- Pagamento e entrega -->
-    <div class="row"><span class="esq bold">Pagamento</span><span class="dir" id="p-pagamento"></span></div>
-    <div class="row"><span class="esq bold">Entrega</span><span class="dir" id="p-entrega"></span></div>
-    <div id="p-endereco-row" style="display:none;margin-top:2px">
-      <div class="bold">Endereço:</div>
-      <div id="p-endereco-val" class="word-break"></div>
-    </div>
-    <div id="p-pix-row" style="display:none;margin-top:4px;font-size:10px">
-      <div class="bold">Chave PIX:</div>
-      <div>reidokit@yahoo.com.br</div>
-      <div style="font-size:9px">Envie o comprovante pelo WhatsApp</div>
-    </div>
-
-    <div class="linha-solida" style="margin:6px 0"></div>
-
-    <!-- Rodapé -->
-    <div class="centro" style="font-size:9px;font-style:italic">O sabor que você confia,</div>
-    <div class="centro" style="font-size:9px;font-style:italic">no kit que você merece.</div>
-    <div class="linha" style="margin:4px 0"></div>
-    <div class="centro" style="font-size:9px">Impresso em: <span id="p-impressao"></span></div>
-
-    <!-- Botão imprimir (não aparece na impressão) -->
-    <div class="no-print" style="margin-top:12px;text-align:center">
-      <button class="btn-imprimir" onclick="window.print()">🖨️ Imprimir</button>
-    </div>
+  <div id="qz-aviso" class="no-print" style="display:none;font-family:sans-serif;font-size:11px;text-align:center;padding:4px 8px;background:#fffbeb;border:1px solid #fde68a;border-radius:4px;color:#92400e;margin-bottom:4px">
+    Para impressao direta sem dialogo, instale o <a href="https://qz.io" target="_blank" style="color:#92400e;font-weight:bold">QZ Tray</a> em qz.io
   </div>
+  <div id="status" style="text-align:center;padding:10mm;font-size:11px">Carregando pedido...</div>
+  <div id="cupom"></div>
 
-  <script src="/js/api.js"></script>
   <script>
-    const params = new URLSearchParams(window.location.search);
-    const pedidoId = params.get('id');
+  (function () {
+    var id    = new URLSearchParams(location.search).get('id');
+    var token = localStorage.getItem('distribui_token');
+    var stEl  = document.getElementById('status');
+    var cupEl = document.getElementById('cupom');
 
-    function fmt(v) { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0); }
-    function fmtData(d) {
-      if (!d) return '—';
-      return new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    }
-    function fmtCpf(v) {
-      const s = (v || '').replace(/\D/g, '');
-      if (s.length === 11) return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-      if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
-      return v;
-    }
+    if (!id)    { stEl.textContent = 'ID do pedido nao informado.'; return; }
+    if (!token) { stEl.textContent = 'Faca login para visualizar o pedido.'; return; }
 
-    const FORMAS = {
+    var FORMAS = {
       a_vista:             'PIX',
       antecipado_7:        'Boleto 7 dias',
       antecipado_14:       'Boleto 14 dias',
       prazo_21:            'Boleto 21 dias',
       prazo_28:            'Boleto 28 dias',
-      condicoes_especiais: 'Cartão de crédito'
+      fechamento_30:       'Boleto Fechamento',
+      condicoes_especiais: 'Cartao de credito'
     };
 
-    async function carregar() {
-      if (!pedidoId) {
-        document.getElementById('loading').textContent = 'ID do pedido não informado.';
-        return;
+    function fmt(v) {
+      return 'R$' + parseFloat(v || 0).toFixed(2).replace('.', ',');
+    }
+
+    function fmtDH(d) {
+      if (!d) return '-';
+      try {
+        return new Date(d).toLocaleString('pt-BR', {
+          timeZone: 'America/Sao_Paulo',
+          hour: '2-digit', minute: '2-digit',
+          day: '2-digit', month: '2-digit', year: 'numeric'
+        });
+      } catch (e) { return new Date(d).toLocaleString('pt-BR'); }
+    }
+
+    function fmtCpf(v) {
+      var s = (v || '').replace(/\D/g, '');
+      if (s.length === 11) return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+      if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+      return v || '';
+    }
+
+    function proxDiaUtil() {
+      var agora = new Date();
+      var hora  = parseInt(agora.toLocaleString('pt-BR', {
+        timeZone: 'America/Sao_Paulo', hour: 'numeric', hour12: false
+      }));
+      var d = new Date();
+      d.setDate(d.getDate() + (hora < 15 ? 1 : 2));
+      while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+      function z(n) { return n < 10 ? '0' + n : '' + n; }
+      return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear();
+    }
+
+    /* Linha com pontilhado: "LABEL ......... VALUE"
+       width = nº de caracteres por linha (aprox. para 76mm / Courier 11px) */
+    function dotsLine(label, value, width) {
+      width = width || 40;
+      var avail = width - label.length - value.length - 2;
+      var dots  = avail >= 1 ? avail : 1;
+      return label + ' ' + new Array(dots + 1).join('.') + ' ' + value;
+    }
+
+    function div(cls, style, content) {
+      var s = style ? ' style="' + style + '"' : '';
+      var c = cls   ? ' class="' + cls   + '"' : '';
+      return '<div' + c + s + '>' + content + '</div>';
+    }
+
+    function render(p) {
+      var h = '';
+
+      /* ── Cabeçalho ─────────────────────────────────────────── */
+      h += div('centro bold', 'font-size:13px;letter-spacing:0.03em',
+        '--- PEDIDO ' + p.id + (p.numero_pedido ? ' / ' + p.numero_pedido : '') + ' ---');
+      h += div('centro', 'font-size:10px;margin-top:1px',
+        p.tipo_entrega === 'retirada' ? 'Retirada' : 'Entrega');
+      h += div('', 'font-size:9px;margin-top:2px',
+        'Momento do pedido: ' + fmtDH(p.criado_em));
+      if (p.tipo_entrega !== 'retirada') {
+        h += div('', 'font-size:9px',
+          'Previsao de entrega: ' + proxDiaUtil());
       }
 
-      try {
-        const token = localStorage.getItem('distribui_token');
-        if (!token) {
-          document.getElementById('loading').textContent = 'Faça login para visualizar o pedido.';
-          return;
-        }
+      h += '<div class="linha"></div>';
 
-        const resp = await fetch(`/api/pedidos/${pedidoId}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+      /* ── Informações do cliente ─────────────────────────────── */
+      h += div('secao', '', '//-------- INFORMACOES DO CLIENTE');
+      h += div('', 'font-size:10px', 'Nome: ' + (p.cliente_nome || ''));
+      if (p.cliente_cpf_cnpj) {
+        h += div('', 'font-size:9px', 'CPF/CNPJ: ' + fmtCpf(p.cliente_cpf_cnpj));
+      }
+      if (p.cliente_telefone) {
+        h += div('', 'font-size:9px', 'Telefone: ' + p.cliente_telefone);
+      }
+      if (p.endereco_entrega) {
+        var linhas = p.endereco_entrega.split('\n');
+        h += div('', 'font-size:9px', 'Endereco: ' + linhas[0]);
+        for (var li = 1; li < linhas.length; li++) {
+          if (linhas[li].trim()) {
+            h += div('', 'font-size:9px', linhas[li]);
+          }
+        }
+      }
+
+      h += '<div class="linha"></div>';
+
+      /* ── Itens ──────────────────────────────────────────────── */
+      h += div('secao', '', '//-------- DETALHES DO PEDIDO');
+      (p.itens || []).forEach(function (i) {
+        var nomeItem = i.quantidade + 'x - ' + i.nome_produto +
+          (i.codigo_produto ? ' (' + i.codigo_produto + ')' : '');
+        h += '<div class="item-wrap">';
+        h += div('', 'font-size:10px', dotsLine(nomeItem, fmt(i.preco_unitario), 40));
+        if (i.observacoes) {
+          h += div('', 'font-size:9px;padding-left:4px', '  - ' + i.observacoes);
+        }
+        h += div('', 'font-size:10px',
+          dotsLine('Subtotal', fmt(i.subtotal), 40));
+        h += '</div>';
+      });
+
+      h += '<div class="linha-solida"></div>';
+
+      /* ── Totais ──────────────────────────────────────────────── */
+      if (p.desconto_percentual > 0) {
+        h += div('', 'font-size:10px',
+          dotsLine('   SUBTOTAL', fmt(p.subtotal), 40));
+        h += div('', 'font-size:10px',
+          dotsLine('   DESCONTO (' + p.desconto_percentual + '%)', '-' + fmt(p.subtotal - p.total), 40));
+      }
+      h += div('', 'font-size:10px',
+        dotsLine('   TOTAL DO PEDIDO', fmt(p.total), 40));
+      h += div('', 'font-size:10px',
+        dotsLine('   TAXA DE ENTREGA', fmt(0), 40));
+
+      h += '<div class="linha-solida"></div>';
+
+      h += div('bold', 'font-size:11px',
+        dotsLine('   FINAL', fmt(p.total), 40));
+
+      /* ── Forma de pagamento ──────────────────────────────────── */
+      h += div('secao', '', '//-------- FORMA DE PAGAMENTO');
+      var formaLabel = p.forma_pagamento_label || FORMAS[p.forma_pagamento] || p.forma_pagamento;
+      h += div('bold', 'font-size:10px', formaLabel.toUpperCase());
+
+      if (p.forma_pagamento === 'a_vista') {
+        h += div('', 'font-size:9px;margin-top:2px', 'Chave PIX: reidokit@yahoo.com.br');
+        h += div('', 'font-size:9px', 'Envie o comprovante pelo WhatsApp');
+      }
+
+      if (p.tipo_entrega !== 'retirada' && p.endereco_entrega) {
+        h += div('bold', 'font-size:9px;margin-top:3px', 'Endereco de entrega:');
+        h += div('', 'font-size:9px;word-break:break-word', p.endereco_entrega.split('\n')[0]);
+      }
+
+      /* Observações gerais (podem conter notas de pagamento) */
+      if (p.observacoes) {
+        h += '<div class="linha"></div>';
+        h += div('bold', 'font-size:10px', 'OBSERVACOES:');
+        h += div('', 'font-size:9px;word-break:break-word;margin-top:1px', p.observacoes);
+      }
+
+      h += '<div class="linha-solida" style="margin:4px 0"></div>';
+
+      /* ── Rodapé ──────────────────────────────────────────────── */
+      h += div('centro', 'font-size:9px;font-style:italic', 'O sabor que voce confia,');
+      h += div('centro', 'font-size:9px;font-style:italic', 'no kit que voce merece.');
+      h += '<div class="linha" style="margin:3px 0"></div>';
+      h += div('centro', 'font-size:9px', 'Impresso em: ' + fmtDH(new Date()));
+
+      /* Botão imprimir (não aparece na impressão) */
+      h += '<div class="no-print" style="margin-top:12px;text-align:center">';
+      h += '<button class="btn-imprimir" onclick="imprimirCupom()">🖨️ Imprimir</button>';
+      h += '</div>';
+
+      return h;
+    }
+
+    window.imprimirCupom = function () {
+      if (window.QZTray && window.QZTray.isLoaded() && window._pedidoAtual) {
+        window.QZTray.print(window._pedidoAtual).catch(function () { window.print(); });
+      } else {
+        window.print();
+      }
+    };
+
+    function dispararImpressao(p) {
+      if (window.QZTray && window.QZTray.isLoaded()) {
+        window.QZTray.print(p).catch(function () {
+          document.getElementById('qz-aviso').style.display = 'block';
+          window.print();
         });
-        if (!resp.ok) throw new Error('Pedido não encontrado.');
-        const p = await resp.json();
-
-        document.getElementById('p-numero').textContent = `#${p.id}${p.numero_pedido ? ' / Bling: ' + p.numero_pedido : ''}`;
-        document.getElementById('p-data').textContent = fmtData(p.criado_em);
-        document.getElementById('p-cliente-nome').textContent = p.cliente_nome;
-        document.getElementById('p-cliente-cpf').textContent = `CPF/CNPJ: ${fmtCpf(p.cliente_cpf_cnpj)}`;
-        if (p.cliente_telefone) document.getElementById('p-cliente-tel').textContent = `Tel: ${p.cliente_telefone}`;
-        if (p.endereco_entrega) document.getElementById('p-cliente-end').textContent = p.endereco_entrega;
-
-        // Itens
-        const tbody = document.getElementById('p-itens');
-        (p.itens || []).forEach(i => {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td class="word-break">${i.nome_produto}${i.codigo_produto ? '\n' + i.codigo_produto : ''}</td>
-            <td class="num">${i.quantidade}</td>
-            <td class="num">${fmt(i.preco_unitario)}</td>
-            <td class="num">${fmt(i.subtotal)}</td>`;
-          tbody.appendChild(tr);
-        });
-
-        // Totais
-        document.getElementById('p-subtotal').textContent = fmt(p.subtotal);
-        if (p.desconto_percentual > 0) {
-          document.getElementById('p-desconto-row').style.display = 'flex';
-          document.getElementById('p-desconto-label').textContent = `Desconto (${p.desconto_percentual}%)`;
-          document.getElementById('p-desconto-valor').textContent = `- ${fmt(p.subtotal - p.total)}`;
-        }
-        document.getElementById('p-total').textContent = fmt(p.total);
-
-        // Pagamento e entrega
-        document.getElementById('p-pagamento').textContent = FORMAS[p.forma_pagamento] || p.forma_pagamento;
-        document.getElementById('p-entrega').textContent = p.tipo_entrega === 'retirada' ? 'Retirada' : 'Entrega';
-
-        if (p.tipo_entrega !== 'retirada' && p.endereco_entrega) {
-          document.getElementById('p-endereco-row').style.display = 'block';
-          document.getElementById('p-endereco-val').textContent = p.endereco_entrega;
-        }
-        if (p.forma_pagamento === 'a_vista') {
-          document.getElementById('p-pix-row').style.display = 'block';
-        }
-
-        document.getElementById('p-impressao').textContent = new Date().toLocaleString('pt-BR', {
-          timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
-        });
-
-        document.getElementById('loading').style.display = 'none';
-        document.getElementById('conteudo').style.display = 'block';
-
-        // Dispara impressão automaticamente
-        setTimeout(() => window.print(), 400);
-      } catch(e) {
-        document.getElementById('loading').textContent = `Erro: ${e.message}`;
+      } else {
+        document.getElementById('qz-aviso').style.display = 'block';
+        window.print();
       }
     }
 
-    carregar();
+    fetch('/api/pedidos/' + id, { headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function (r) {
+        if (!r.ok) throw new Error('Pedido nao encontrado (HTTP ' + r.status + ')');
+        return r.json();
+      })
+      .then(function (p) {
+        if (!p || !p.id) throw new Error('Dados do pedido invalidos');
+        stEl.style.display = 'none';
+        cupEl.innerHTML = render(p);
+        window._pedidoAtual = p;
+        // Dispara impressão automática apenas quando acessado diretamente (não via iframe)
+        if (window === window.top) {
+          document.fonts.ready.then(function () {
+            setTimeout(function () { dispararImpressao(p); }, 2000);
+          });
+        }
+      })
+      .catch(function (e) {
+        stEl.textContent = 'Erro ao carregar pedido: ' + e.message;
+      });
+  })();
   </script>
+
 </body>
 </html>

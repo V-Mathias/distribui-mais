@@ -15,7 +15,7 @@
       <span class="header-logo-texto">Distribui<span>+</span></span>
     </div>
     <div class="header-usuario">
-      <span id="header-usuario-nome"></span>
+      <button class="btn btn-ghost btn-sm" title="Copiar link do sistema" onclick="navigator.clipboard.writeText('https://pedidos.reidokit.com.br').then(()=>toast('Link copiado!')).catch(()=>toast('Erro ao copiar','erro'))">🔗 Link</button>
       <span class="badge badge-laranja">Admin</span>
       <button class="btn-sair" id="btn-sair">Sair</button>
     </div>
@@ -29,6 +29,7 @@
       <div class="sidebar-secao">Gestão</div>
       <a href="clientes.html" class="sidebar-link">👥 Clientes</a>
       <a href="produtos.html" class="sidebar-link ativo">📦 Produtos</a>
+      <a href="grupos.html" class="sidebar-link">🗂️ Grupos</a>
       <div class="sidebar-secao">Produção</div>
       <a href="producao.html" class="sidebar-link">🏭 Produção</a>
     </aside>
@@ -37,9 +38,6 @@
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem">
         <h1 class="page-title" style="margin-bottom:0">Produtos</h1>
         <div style="display:flex;gap:0.5rem">
-          <button class="btn btn-ghost" onclick="sincronizarCategorias()" id="btn-sync-cat">
-            🏷️ Sync Categorias
-          </button>
           <button class="btn btn-primary" onclick="sincronizarBling()" id="btn-sync">
             🔄 Sincronizar com Bling
           </button>
@@ -63,10 +61,21 @@
 
       <div id="loading" class="loading-wrapper"><div class="spinner"></div></div>
 
+      <!-- Barra de ações em massa (aparece ao selecionar produtos) -->
+      <div id="bulk-bar" class="hidden" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:0.75rem 1rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem">
+        <span id="bulk-count" style="font-size:0.88rem;font-weight:600;color:var(--cinza-claro)"></span>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="limparSelecao()">✕ Limpar seleção</button>
+          <button class="btn btn-sm" style="background:#64748b;color:#fff" onclick="bulkAtivar(false)">Desativar selecionados</button>
+          <button class="btn btn-primary btn-sm" onclick="bulkAtivar(true)">Ativar selecionados</button>
+        </div>
+      </div>
+
       <div class="table-wrapper hidden" id="tabela-wrapper">
         <table>
           <thead>
             <tr>
+              <th style="width:36px;padding-right:0"><input type="checkbox" id="cb-todos" title="Selecionar todos" onchange="toggleTodos(this.checked)" style="cursor:pointer;width:16px;height:16px"></th>
               <th>Foto</th>
               <th>Nome / Código</th>
               <th>Preço Base</th>
@@ -163,6 +172,7 @@
 
     let pagina = 1, totalPaginas = 1, timerBusca = null;
     let produtoIdAtual = null;
+    let selecionados = new Set();
 
     function debounce() {
       clearTimeout(timerBusca);
@@ -170,6 +180,7 @@
     }
 
     async function carregarProdutos() {
+      limparSelecao();
       document.getElementById('loading').classList.remove('hidden');
       document.getElementById('tabela-wrapper').classList.add('hidden');
       document.getElementById('vazio').classList.add('hidden');
@@ -189,6 +200,7 @@
 
         if (!dados.dados?.length) {
           document.getElementById('vazio').classList.remove('hidden');
+          document.getElementById('paginacao').classList.add('hidden');
           return;
         }
 
@@ -198,6 +210,7 @@
             ? `/uploads/produtos/${p.fotos[0].filename}`
             : (p.foto_url || null);
           return `<tr>
+            <td style="padding-right:0"><input type="checkbox" class="cb-produto" data-id="${p.id}" onchange="toggleSelecionado(${p.id}, this.checked)" style="cursor:pointer;width:16px;height:16px"></td>
             <td>
               ${foto
                 ? `<img src="${foto}" alt="${p.nome}" style="width:44px;height:44px;object-fit:cover;border-radius:4px" onerror="this.outerHTML='<div style=width:44px;height:44px;background:var(--bg-input);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro)>📦</div>'">`
@@ -228,55 +241,103 @@
       }
     }
 
-    // Carrega categorias no filtro
+    // Carrega categorias no filtro (suporta hierarquia e lista plana)
     async function carregarCategorias() {
       try {
         const cats = await apiGet('/categorias');
         if (!cats.length) return;
+
         const sel = document.getElementById('filtro-categoria');
-        cats.forEach(c => {
-          const opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = c.nome;
-          sel.appendChild(opt);
-        });
+        sel.innerHTML = '<option value="">Todas as categorias</option>';
+
+        const pais = cats.filter(c => !c.categoria_pai);
+        const filhas = cats.filter(c => c.categoria_pai);
+
+        if (filhas.length === 0) {
+          // Estrutura plana — adiciona todas direto
+          pais.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.nome;
+            sel.appendChild(opt);
+          });
+        } else {
+          // Estrutura hierárquica — agrupa filhas sob o pai
+          const grupos = {};
+          pais.forEach(p => { grupos[p.bling_id] = []; });
+          const semPai = [];
+          filhas.forEach(f => {
+            if (grupos[f.categoria_pai] !== undefined) grupos[f.categoria_pai].push(f);
+            else semPai.push(f);
+          });
+
+          pais.forEach(p => {
+            const subs = grupos[p.bling_id];
+            if (subs.length) {
+              const group = document.createElement('optgroup');
+              group.label = p.nome;
+              subs.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = s.nome;
+                group.appendChild(opt);
+              });
+              sel.appendChild(group);
+            } else {
+              const opt = document.createElement('option');
+              opt.value = p.id;
+              opt.textContent = p.nome;
+              sel.appendChild(opt);
+            }
+          });
+          semPai.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.nome;
+            sel.appendChild(opt);
+          });
+        }
       } catch { /* silencioso — filtro fica com "Todas as categorias" */ }
     }
 
-    // Sincroniza categorias com o Bling
-    async function sincronizarCategorias() {
-      const btn = document.getElementById('btn-sync-cat');
-      btn.disabled = true;
-      btn.textContent = '⏳ Sincronizando...';
-      try {
-        const resp = await apiGet('/categorias/sincronizar');
-        toast(resp.mensagem, 'sucesso');
-        document.getElementById('filtro-categoria').innerHTML = '<option value="">Todas as categorias</option>';
-        carregarCategorias();
-      } catch(e) {
-        toast(e.message, 'erro');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '🏷️ Sync Categorias';
-      }
-    }
-
-    // Sincroniza produtos com o Bling
+    // Sincroniza produtos com o Bling (categorias + produtos, roda em background)
     async function sincronizarBling() {
       const btn = document.getElementById('btn-sync');
       btn.disabled = true;
-      btn.textContent = '⏳ Sincronizando...';
+      btn.textContent = '⏳ Iniciando...';
 
       try {
         const resp = await apiPost('/produtos/sincronizar', {});
-        toast(resp.mensagem, 'sucesso');
-        carregarProdutos();
+        toast(resp.mensagem, 'info', 6000);
+        btn.textContent = '⏳ Sincronizando...';
+        aguardarSyncConcluir();
       } catch(e) {
         toast(e.message, 'erro');
-      } finally {
         btn.disabled = false;
         btn.textContent = '🔄 Sincronizar com Bling';
       }
+    }
+
+    async function aguardarSyncConcluir() {
+      const btn = document.getElementById('btn-sync');
+      const intervalo = setInterval(async () => {
+        try {
+          const status = await apiGet('/produtos/sincronizar/status');
+          if (status.status === 'concluida') {
+            clearInterval(intervalo);
+            btn.disabled = false;
+            btn.textContent = '🔄 Sincronizar com Bling';
+            toast(`Concluído! Categorias atualizadas + ${status.sincronizados} produtos sincronizados, ${status.fotosDownload} fotos baixadas.`, 'sucesso', 8000);
+            carregarCategorias();
+            carregarProdutos();
+          } else if (status.status === 'erro') {
+            clearInterval(intervalo);
+            btn.disabled = false;
+            btn.textContent = '🔄 Sincronizar com Bling';
+            toast(`Erro na sincronização: ${status.erro}`, 'erro');
+          }
+        } catch(e) { /* silencia erros de polling */ }
+      }, 10000);
     }
 
     // Abre modal de edição do produto
@@ -405,6 +466,60 @@
       } catch(err) {
         erroEl.textContent = err.message;
         erroEl.classList.remove('hidden');
+      }
+    }
+
+    function toggleSelecionado(id, checked) {
+      if (checked) selecionados.add(id);
+      else selecionados.delete(id);
+      atualizarBulkBar();
+    }
+
+    function toggleTodos(checked) {
+      document.querySelectorAll('.cb-produto').forEach(cb => {
+        cb.checked = checked;
+        const id = parseInt(cb.dataset.id);
+        if (checked) selecionados.add(id);
+        else selecionados.delete(id);
+      });
+      atualizarBulkBar();
+    }
+
+    function atualizarBulkBar() {
+      const bar = document.getElementById('bulk-bar');
+      const count = document.getElementById('bulk-count');
+      const n = selecionados.size;
+      if (n > 0) {
+        bar.classList.remove('hidden');
+        count.textContent = `${n} produto${n !== 1 ? 's' : ''} selecionado${n !== 1 ? 's' : ''}`;
+      } else {
+        bar.classList.add('hidden');
+      }
+      const cbAll = document.getElementById('cb-todos');
+      if (cbAll) {
+        const total = document.querySelectorAll('.cb-produto').length;
+        cbAll.indeterminate = n > 0 && n < total;
+        cbAll.checked = total > 0 && n === total;
+      }
+    }
+
+    function limparSelecao() {
+      selecionados.clear();
+      document.querySelectorAll('.cb-produto').forEach(cb => cb.checked = false);
+      const cbAll = document.getElementById('cb-todos');
+      if (cbAll) { cbAll.checked = false; cbAll.indeterminate = false; }
+      document.getElementById('bulk-bar').classList.add('hidden');
+    }
+
+    async function bulkAtivar(ativo) {
+      if (selecionados.size === 0) return;
+      const ids = Array.from(selecionados);
+      try {
+        const resp = await apiPatch('/produtos/bulk-status', { ids, ativo });
+        toast(resp.mensagem);
+        carregarProdutos();
+      } catch(e) {
+        toast(e.message, 'erro');
       }
     }
 

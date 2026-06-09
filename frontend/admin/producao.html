@@ -15,7 +15,7 @@
       <span class="header-logo-texto">Distribui<span>+</span></span>
     </div>
     <div class="header-usuario">
-      <span id="header-usuario-nome"></span>
+      <button class="btn btn-ghost btn-sm" title="Copiar link do sistema" onclick="navigator.clipboard.writeText('https://pedidos.reidokit.com.br').then(()=>toast('Link copiado!')).catch(()=>toast('Erro ao copiar','erro'))">🔗 Link</button>
       <span class="badge badge-azul" id="badge-tipo">Funcionário</span>
       <button class="btn-sair" id="btn-sair">Sair</button>
     </div>
@@ -34,9 +34,8 @@
     </aside>
 
     <main class="admin-content">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem">
+      <div style="margin-bottom:1.5rem">
         <h1 class="page-title" style="margin-bottom:0">Painel de Produção</h1>
-        <button class="btn btn-ghost" onclick="carregarPedidos()">↺ Atualizar</button>
       </div>
 
       <!-- Filtro de status -->
@@ -62,6 +61,8 @@
   </div>
 
   <script src="../js/api.js"></script>
+  <script src="../js/qz-tray.js"></script>
+  <script src="../js/qztray.js"></script>
   <script>
     if (!exigirFuncionarioOuAdmin()) throw new Error('Não autorizado');
     inicializarHeader();
@@ -79,18 +80,29 @@
       document.getElementById('link-produtos').style.display = 'none';
     }
 
-    async function carregarPedidos() {
-      document.getElementById('loading').classList.remove('hidden');
-      document.getElementById('lista-producao').classList.add('hidden');
-      document.getElementById('vazio').classList.add('hidden');
+    // Chave para comparar se houve mudança entre atualizações silenciosas
+    let _ultimoHashPedidos = '';
+
+    function _hashPedidos(pedidos) {
+      return pedidos.map(p => `${p.id}:${p.status}`).join('|');
+    }
+
+    async function carregarPedidos(silencioso = false) {
+      if (!silencioso) {
+        document.getElementById('loading').classList.remove('hidden');
+        document.getElementById('lista-producao').classList.add('hidden');
+        document.getElementById('vazio').classList.add('hidden');
+      }
 
       const statusFiltro = [];
       if (document.getElementById('filtro-aprovado').checked) statusFiltro.push('aprovado');
       if (document.getElementById('filtro-preparacao').checked) statusFiltro.push('em_preparacao');
 
       if (statusFiltro.length === 0) {
-        document.getElementById('loading').classList.add('hidden');
-        document.getElementById('vazio').classList.remove('hidden');
+        if (!silencioso) {
+          document.getElementById('loading').classList.add('hidden');
+          document.getElementById('vazio').classList.remove('hidden');
+        }
         return;
       }
 
@@ -99,20 +111,36 @@
         statusFiltro.forEach(s => params.append('status', s));
 
         const dados = await apiGet(`/pedidos?${params}`);
-        document.getElementById('loading').classList.add('hidden');
+
+        if (!silencioso) {
+          document.getElementById('loading').classList.add('hidden');
+        }
 
         if (!dados.dados?.length) {
-          document.getElementById('vazio').classList.remove('hidden');
+          if (!silencioso) document.getElementById('vazio').classList.remove('hidden');
+          else document.getElementById('lista-producao').classList.add('hidden');
+          _ultimoHashPedidos = '';
           return;
         }
 
+        // Na atualização silenciosa, só re-renderiza se houver mudança
+        const novoHash = _hashPedidos(dados.dados);
+        if (silencioso && novoHash === _ultimoHashPedidos) return;
+        _ultimoHashPedidos = novoHash;
+
         renderizarPedidos(dados.dados);
         document.getElementById('lista-producao').classList.remove('hidden');
+        if (!silencioso) document.getElementById('vazio').classList.add('hidden');
       } catch(e) {
-        toast(e.message, 'erro');
-        document.getElementById('loading').classList.add('hidden');
+        if (!silencioso) {
+          toast(e.message, 'erro');
+          document.getElementById('loading').classList.add('hidden');
+        }
       }
     }
+
+    // Atualização automática silenciosa a cada 10 segundos
+    setInterval(() => carregarPedidos(true), 5000);
 
     async function buscarItensPedido(id) {
       try {
@@ -153,7 +181,7 @@
               ? `<button class="btn btn-primary btn-sm" style="background:var(--verde)" onclick="atualizarStatus(${p.id},'pronto_entrega')">✅ Pronto para entrega</button>` : ''}
             ${p.status === 'em_preparacao' && p.tipo_entrega === 'retirada'
               ? `<button class="btn btn-primary btn-sm" style="background:var(--verde)" onclick="atualizarStatus(${p.id},'pronto_retirada')">✅ Pronto para retirada</button>` : ''}
-            <button class="btn btn-ghost btn-sm" onclick="window.open('/print/pedido-impressao.html?id=${p.id}','_blank')">🖨️ Imprimir</button>
+            <button class="btn btn-ghost btn-sm" onclick="imprimirPedido(${p.id})">🖨️ Imprimir</button>
           </div>`;
         lista.appendChild(card);
 
@@ -167,11 +195,24 @@
         const p = await apiGet(`/pedidos/${pedidoId}`);
         const itensEl = document.getElementById(`itens-${pedidoId}`);
         if (!itensEl) return;
-        itensEl.innerHTML = (p.itens || []).map(i => `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.88rem">
-            <span>${i.nome_produto} ${i.codigo_produto ? `<span style="color:var(--cinza-escuro);font-size:0.75rem">(${i.codigo_produto})</span>` : ''}</span>
-            <span style="font-weight:700;color:var(--verde);white-space:nowrap;margin-left:0.5rem">${i.quantidade}×</span>
+
+        let html = (p.itens || []).map(i => `
+          <div style="padding:0.4rem 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.88rem">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span>${i.nome_produto} ${i.codigo_produto ? `<span style="color:var(--cinza-escuro);font-size:0.75rem">(${i.codigo_produto})</span>` : ''}</span>
+              <span style="font-weight:700;color:var(--verde);white-space:nowrap;margin-left:0.5rem">${i.quantidade}×</span>
+            </div>
+            ${i.observacoes ? `<div style="font-size:0.75rem;color:var(--cinza-medio);font-style:italic;margin-top:0.15rem;padding-left:0.25rem">Obs: ${i.observacoes}</div>` : ''}
           </div>`).join('');
+
+        if (p.observacoes) {
+          html += `<div style="margin-top:0.5rem;padding:0.5rem;background:rgba(249,115,22,0.06);border:1px solid rgba(249,115,22,0.2);border-radius:var(--radius-sm);font-size:0.8rem">
+            <span style="font-weight:700;color:var(--laranja)">📝 Obs. gerais:</span>
+            <span style="color:var(--cinza-medio);margin-left:0.35rem">${p.observacoes}</span>
+          </div>`;
+        }
+
+        itensEl.innerHTML = html;
       } catch { /* falha silenciosa */ }
     }
 
@@ -183,6 +224,31 @@
       } catch(e) {
         toast(e.message, 'erro');
       }
+    }
+
+    async function imprimirPedido(id) {
+      if (window.QZTray && window.QZTray.isLoaded()) {
+        try {
+          const p = await apiGet(`/pedidos/${id}`);
+          await window.QZTray.print(p);
+          return;
+        } catch (e) { /* fallback para iframe */ }
+      }
+      var iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:absolute;top:-9999px;left:0;width:80mm;height:1px;border:none;overflow:hidden;';
+      document.body.appendChild(iframe);
+      iframe.onload = function () {
+        setTimeout(function () {
+          try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } catch (e) {}
+          setTimeout(function () {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+          }, 5000);
+        }, 3000);
+      };
+      iframe.src = '/print/pedido-impressao.html?id=' + id;
     }
 
     carregarPedidos();

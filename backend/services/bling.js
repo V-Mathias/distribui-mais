@@ -4,7 +4,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 
-const BASE_URL = process.env.BLING_BASE_URL || 'https://www.bling.com.br/Api/v3';
+const BASE_URL = process.env.BLING_BASE_URL || 'https://api.bling.com.br/Api/v3';
 const ENV_PATH = path.resolve(__dirname, '../.env');
 
 // Salva novos tokens no .env e atualiza process.env em memória
@@ -32,7 +32,7 @@ async function renovarToken() {
   ).toString('base64');
 
   const resposta = await axios.post(
-    'https://www.bling.com.br/Api/v3/oauth/token',
+    'https://api.bling.com.br/Api/v3/oauth/token',
     new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }).toString(),
     {
       headers: {
@@ -63,6 +63,18 @@ function criarCliente(accessToken) {
     res => res,
     async erro => {
       const config = erro.config;
+
+      // Retry automático em rate limit com backoff exponencial: 2s → 4s → 8s
+      if (erro.response?.status === 429) {
+        config._retries429 = (config._retries429 || 0) + 1;
+        if (config._retries429 <= 3) {
+          const espera = 2000 * Math.pow(2, config._retries429 - 1);
+          console.warn(`[Bling] Rate limit — aguardando ${espera / 1000}s (tentativa ${config._retries429}/3)...`);
+          await new Promise(resolve => setTimeout(resolve, espera));
+          return instancia(config);
+        }
+      }
+
       if (erro.response?.status === 401 && !config._retry) {
         config._retry = true;
         try {
@@ -73,6 +85,7 @@ function criarCliente(accessToken) {
           return Promise.reject(erroRenovacao);
         }
       }
+
       return Promise.reject(erro);
     }
   );
@@ -80,14 +93,72 @@ function criarCliente(accessToken) {
   return instancia;
 }
 
-// Renova proativamente a cada 5 horas (token expira em 6h)
-setInterval(async () => {
-  try {
-    await renovarToken();
-  } catch (erro) {
-    console.error('[Bling] Falha na renovação automática do token:', erro.message);
+// Envia alerta pelo WhatsApp via Evolution API
+async function enviarAlertaWhatsApp(mensagem) {
+  const url      = process.env.EVOLUTION_API_URL;
+  const apiKey   = process.env.EVOLUTION_API_KEY;
+  const instancia = process.env.EVOLUTION_INSTANCE;
+  const numero   = process.env.ALERTA_WHATSAPP_NUMERO;
+
+  if (!url || !apiKey || !instancia || !numero) {
+    console.warn('[Bling] Alerta WhatsApp não configurado (EVOLUTION_API_URL/KEY/INSTANCE/ALERTA_WHATSAPP_NUMERO).');
+    return;
   }
-}, 5 * 60 * 60 * 1000);
+
+  try {
+    await axios.post(
+      `${url}/message/sendText/${instancia}`,
+      { number: numero, text: mensagem },
+      { headers: { apikey: apiKey }, timeout: 10000 }
+    );
+    console.log('[Bling] Alerta WhatsApp enviado para', numero);
+  } catch (e) {
+    console.error('[Bling] Falha ao enviar alerta WhatsApp:', e.message);
+  }
+}
+
+// Agenda renovação proativa — chame agendarRenovacaoProativa() no server.js
+// Renova a cada 4h. Em falha, tenta a cada 30min e envia alertas WhatsApp:
+//   2ª falha (~1h sem token) → aviso
+//   6ª falha (~3h sem token) → urgência
+function agendarRenovacaoProativa(intervaloMs = 4 * 60 * 60 * 1000, falhasConsecutivas = 0) {
+  setTimeout(async () => {
+    console.log('[Bling] Iniciando renovação proativa do token...');
+    try {
+      await renovarToken();
+      if (falhasConsecutivas >= 2) {
+        await enviarAlertaWhatsApp(
+          '✅ *Rei do Kit — Bling*\n\nToken renovado com sucesso! O sistema voltou ao normal.'
+        );
+      }
+      agendarRenovacaoProativa(4 * 60 * 60 * 1000, 0);
+    } catch (erro) {
+      const novasFalhas = falhasConsecutivas + 1;
+      console.error(`[Bling] Falha na renovação automática do token (${novasFalhas}x): ${erro.message}`);
+
+      if (novasFalhas === 2) {
+        await enviarAlertaWhatsApp(
+          '⚠️ *Rei do Kit — Bling*\n\n' +
+          'O token do Bling falhou 2x seguidas (~1h).\n\n' +
+          'Execute no seu computador:\n' +
+          '`node gerar-token-reidokit.js`\n\n' +
+          '_Se não resolver, pedidos novos não irão para o Bling._'
+        );
+      } else if (novasFalhas === 6) {
+        await enviarAlertaWhatsApp(
+          '🚨 *URGENTE — Rei do Kit*\n\n' +
+          'Token do Bling expirado há ~3h.\n' +
+          'Pedidos NÃO estão sendo enviados ao Bling!\n\n' +
+          'Execute AGORA no seu computador:\n' +
+          '`node gerar-token-reidokit.js`'
+        );
+      }
+
+      console.log(`[Bling] Nova tentativa em 30 minutos...`);
+      agendarRenovacaoProativa(30 * 60 * 1000, novasFalhas);
+    }
+  }, intervaloMs);
+}
 
 // Trata erros da API do Bling com mensagens em português
 function tratarErroBling(erro) {
@@ -152,11 +223,11 @@ async function buscarTodosProdutos() {
 
     todosProdutos.push(...produtos);
 
-    // Verifica se há mais páginas
     if (produtos.length < 100) {
       continuar = false;
     } else {
       pagina++;
+      await new Promise(resolve => setTimeout(resolve, 500));
     }
   }
 
@@ -298,7 +369,7 @@ async function criarPedido(dadosPedido) {
       })),
       parcelas: montarParcelas(
         dadosPedido.formaPagamento,
-        dadosPedido.itens.reduce((acc, item) => acc + item.quantidade * item.precoUnitario, 0)
+        dadosPedido.total
       ),
       // Desconto real da forma de pagamento (ex: 5 = 5%)
       desconto: {
@@ -350,14 +421,65 @@ function montarParcelas(formaPagamento, total) {
     'antecipado_14':      [{ dataVencimento: addDias(14), valor }],
     'prazo_21':           [{ dataVencimento: addDias(21), valor }],
     'prazo_28':           [{ dataVencimento: addDias(28), valor }],
+    'fechamento_30':      [{ dataVencimento: addDias(30), valor }],
     'condicoes_especiais':[{ dataVencimento: addDias(30), valor }]
   };
 
   return parcelas[formaPagamento] || [{ dataVencimento: addDias(0), valor }];
 }
 
+// Normaliza os campos de endereço de um objeto contato da API V3 do Bling.
+// A API V3 retorna endereco como objeto com sub-objetos { geral: {...}, cobranca: {...} }.
+// Versões mais antigas podem retornar como string ou objeto plano.
+function _normalizarEnderecoContato(contato) {
+  let logradouro = '', numero = '', complemento = '', bairro = '', cidade = '', estado = '', cep = '';
+  const end = contato.endereco;
+
+  if (end && typeof end === 'object') {
+    // Bling V3: { geral: { endereco, numero, cep, bairro, municipio, uf, complemento } }
+    const src = (end.geral && typeof end.geral === 'object') ? end.geral : end;
+    logradouro  = src.endereco    || src.logradouro || '';
+    numero      = src.numero      || '';
+    complemento = src.complemento || '';
+    bairro      = src.bairro      || '';
+    cidade      = src.municipio   || src.cidade     || '';
+    estado      = src.uf          || src.estado     || '';
+    cep         = src.cep         || '';
+  } else if (typeof end === 'string') {
+    logradouro  = end;
+    numero      = contato.numero      || '';
+    complemento = contato.complemento || '';
+    bairro      = contato.bairro      || '';
+    cidade      = contato.municipio   || '';
+    estado      = contato.uf          || '';
+    cep         = contato.cep         || '';
+  }
+
+  if (!logradouro && !cep) return null;
+  return { logradouro, numero, complemento, bairro, cidade, estado, cep };
+}
+
+// Busca contato do Bling pelo ID e retorna os campos de endereço normalizados
+async function buscarContatoPorId(blingId) {
+  try {
+    const cliente = criarCliente();
+    const resposta = await cliente.get(`/contatos/${blingId}`);
+    const contato = resposta.data?.data;
+    if (!contato) return null;
+    return _normalizarEnderecoContato(contato);
+  } catch (erro) {
+    return null;
+  }
+}
+
+// Alias mantido para compatibilidade com código existente
+async function buscarEnderecoPorBlingId(blingId) {
+  return buscarContatoPorId(blingId);
+}
+
 module.exports = {
   renovarToken,
+  agendarRenovacaoProativa,
   buscarProdutos,
   buscarTodosProdutos,
   buscarProdutoPorId,
@@ -367,5 +489,7 @@ module.exports = {
   buscarTiposDeCliente,
   buscarFormasPagamento,
   buscarCategorias,
+  buscarContatoPorId,
+  buscarEnderecoPorBlingId,
   criarPedido
 };

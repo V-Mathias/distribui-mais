@@ -31,8 +31,8 @@ async function criar(dadosPedido, itens) {
 
     for (const item of itens) {
       await client.query(
-        `INSERT INTO pedido_itens (pedido_id, produto_id, bling_produto_id, nome_produto, codigo_produto, quantidade, preco_unitario, subtotal)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        `INSERT INTO pedido_itens (pedido_id, produto_id, bling_produto_id, nome_produto, codigo_produto, quantidade, preco_unitario, subtotal, observacoes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
           pedido.id,
           item.produtoId || null,
@@ -41,7 +41,8 @@ async function criar(dadosPedido, itens) {
           item.codigoProduto || null,
           item.quantidade,
           item.precoUnitario,
-          item.subtotal
+          item.subtotal,
+          item.observacoes || null
         ]
       );
     }
@@ -69,7 +70,8 @@ async function buscarPorId(id, clienteId = null) {
           'codigo_produto', pi.codigo_produto,
           'quantidade', pi.quantidade,
           'preco_unitario', pi.preco_unitario,
-          'subtotal', pi.subtotal
+          'subtotal', pi.subtotal,
+          'observacoes', pi.observacoes
         )
         ORDER BY pi.id ASC
       ) AS itens
@@ -92,7 +94,7 @@ async function buscarPorId(id, clienteId = null) {
 }
 
 // Lista pedidos com filtros
-async function listar({ clienteId = null, dataInicio = null, dataFim = null, status = null, pagina = 1, limite = 20 } = {}) {
+async function listar({ clienteId = null, dataInicio = null, dataFim = null, status = null, busca = null, pagina = 1, limite = 20 } = {}) {
   const offset = (pagina - 1) * limite;
   const params = [];
   let where = 'WHERE 1=1';
@@ -100,6 +102,10 @@ async function listar({ clienteId = null, dataInicio = null, dataFim = null, sta
   if (clienteId) {
     params.push(clienteId);
     where += ` AND p.cliente_id = $${params.length}`;
+  }
+  if (busca) {
+    params.push(`%${busca}%`);
+    where += ` AND (c.nome ILIKE $${params.length} OR c.cpf_cnpj ILIKE $${params.length})`;
   }
   if (dataInicio) {
     params.push(dataInicio);

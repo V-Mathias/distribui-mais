@@ -1,10 +1,13 @@
-// Rotas de clientes (apenas admin)
+// Rotas de clientes
 const express = require('express');
 const router = express.Router();
 const clientesController = require('../controllers/clientesController');
-const { isAdmin } = require('../middleware/auth');
+const { isAdmin, isAutenticado } = require('../middleware/auth');
 
-// Todas as rotas de clientes são exclusivas de admin
+// GET /api/clientes/endereco-bling — endereço do cliente logado no Bling (clientes e admin)
+router.get('/endereco-bling', isAutenticado, clientesController.buscarEnderecoBling);
+
+// Todas as demais rotas de clientes são exclusivas de admin
 router.use(isAdmin);
 
 // GET /api/clientes — lista clientes com filtros
@@ -21,6 +24,15 @@ router.post('/', clientesController.criar);
 
 // POST /api/clientes/importar — importa clientes do Bling
 router.post('/importar', clientesController.importarDoBling);
+
+// GET /api/clientes/importar/status — status da importação de clientes
+router.get('/importar/status', clientesController.statusImportacaoClientes);
+
+// POST /api/clientes/importar-enderecos — importa endereços do Bling em background
+router.post('/importar-enderecos', clientesController.importarEnderecos);
+
+// GET /api/clientes/importar-enderecos/status — status da importação de endereços
+router.get('/importar-enderecos/status', clientesController.statusImportacaoEnderecos);
 
 // PUT /api/clientes/:id — atualiza cliente
 router.put('/:id', clientesController.atualizar);

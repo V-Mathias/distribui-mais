@@ -941,8 +941,11 @@ tbody td {
 }
 
 .login-rodape {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 0;
+  right: 0;
   text-align: center;
-  margin-top: 1.5rem;
   font-size: 0.78rem;
   color: var(--cinza-escuro);
 }
@@ -1314,5 +1317,58 @@ tbody td {
 
 @media (max-width: 480px) {
   .dashboard-grid { grid-template-columns: 1fr; }
-  .produto-grid { grid-template-columns: repeat(2, 1fr); }
+  .produto-grid { grid-template-columns: 1fr !important; }
+  #grid-produtos  { grid-template-columns: 1fr !important; }
+}
+
+/* ============================================
+   WhatsApp Suporte (botão fixo inferior direito)
+   ============================================ */
+.whatsapp-suporte-fab {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  background: #25d366;
+  color: #fff;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 4px 18px rgba(37,211,102,0.55);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  z-index: 201;
+}
+
+.whatsapp-suporte-fab.acima-carrinho {
+  bottom: 5.5rem;
+}
+
+.whatsapp-suporte-fab::before {
+  content: 'Falar com suporte';
+  position: absolute;
+  right: calc(100% + 0.65rem);
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0,0,0,0.82);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.3rem 0.65rem;
+  border-radius: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.whatsapp-suporte-fab:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 24px rgba(37,211,102,0.7);
+}
+
+.whatsapp-suporte-fab:hover::before {
+  opacity: 1;
 }

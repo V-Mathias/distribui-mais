@@ -16,7 +16,10 @@ async function buscarPorCpfCnpj(cpfCnpj) {
 async function buscarPorId(id) {
   const resultado = await db.query(
     `SELECT id, nome, cpf_cnpj, email, telefone, tipo_cliente, tabela_preco_bling_id, tabela_preco_nome,
-            forma_pagamento, formas_pagamento_liberadas, endereco, primeiro_acesso, ativo, bling_id, criado_em
+            forma_pagamento, formas_pagamento_liberadas, endereco,
+            endereco_logradouro, endereco_numero, endereco_complemento, endereco_bairro,
+            endereco_cidade, endereco_estado, endereco_cep,
+            primeiro_acesso, ativo, bling_id, criado_em
      FROM clientes WHERE id = $1`,
     [id]
   );
@@ -101,6 +104,7 @@ async function atualizar(id, dados) {
   const campos = [];
   const valores = [];
 
+  if (dados.blingId !== undefined) { campos.push(`bling_id = $${campos.length + 1}`); valores.push(dados.blingId); }
   if (dados.nome !== undefined) { campos.push(`nome = $${campos.length + 1}`); valores.push(dados.nome); }
   if (dados.email !== undefined) { campos.push(`email = $${campos.length + 1}`); valores.push(dados.email); }
   if (dados.telefone !== undefined) { campos.push(`telefone = $${campos.length + 1}`); valores.push(dados.telefone); }

@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <title>Distribui+ — Revisar Pedido</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 
   <header class="header">
-    <div class="header-logo">
+    <a href="/catalogo.html" class="header-logo" style="text-decoration:none">
       <img src="assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
       <span class="header-logo-texto">Distribui<span>+</span></span>
-    </div>
+    </a>
     <nav class="header-nav">
       <a href="catalogo.html">📦 Catálogo</a>
       <a href="historico.html">📋 Meus Pedidos</a>
@@ -105,14 +105,48 @@
           <div style="background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.2);border-radius:var(--radius-sm);padding:0.75rem;margin-bottom:0.75rem;font-size:0.85rem;color:var(--cinza-medio)">
             📅 Pedidos realizados até as <strong style="color:var(--laranja)">15h</strong> são entregues no <strong>próximo dia útil</strong>.
           </div>
-          <label class="form-label">Endereço completo para entrega <span class="obrigatorio">*</span></label>
-          <textarea id="campo-endereco" class="form-control" rows="2" placeholder="Rua, número, bairro, cidade, CEP..."></textarea>
+
+          <!-- Opções de endereço -->
+          <div id="opcoes-endereco">
+            <!-- Carregando endereço do Bling -->
+            <div id="loading-bling-end" style="display:none;font-size:0.82rem;color:var(--cinza-medio);margin-bottom:0.75rem">
+              <div class="spinner" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-right:6px"></div>
+              Buscando endereço cadastrado...
+            </div>
+
+            <!-- Opção: usar endereço do Bling -->
+            <div id="bloco-bling-end" style="display:none;margin-bottom:0.75rem">
+              <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem">
+                <label style="flex:1;min-width:180px;cursor:pointer">
+                  <input type="radio" name="tipo-end" value="bling" id="radio-end-bling" style="display:none" onchange="selecionarTipoEndereco('bling')">
+                  <div id="box-end-bling" style="border:2px solid rgba(255,255,255,0.1);border-radius:var(--radius-sm);padding:0.75rem;transition:border-color 0.2s">
+                    <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.25rem">📋 Endereço cadastrado</div>
+                    <div id="texto-bling-end" style="font-size:0.82rem;color:var(--cinza-medio)"></div>
+                  </div>
+                </label>
+                <label style="flex:1;min-width:180px;cursor:pointer">
+                  <input type="radio" name="tipo-end" value="manual" id="radio-end-manual" style="display:none" onchange="selecionarTipoEndereco('manual')">
+                  <div id="box-end-manual" style="border:2px solid rgba(255,255,255,0.1);border-radius:var(--radius-sm);padding:0.75rem;transition:border-color 0.2s">
+                    <div style="font-weight:700;font-size:0.9rem;margin-bottom:0.25rem">✏️ Outro endereço</div>
+                    <div style="font-size:0.82rem;color:var(--cinza-medio)">Informar endereço diferente</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Campo texto livre (sempre presente) -->
+            <div id="bloco-end-manual">
+              <label class="form-label" id="label-endereco">Endereço completo para entrega <span class="obrigatorio">*</span></label>
+              <textarea id="campo-endereco" class="form-control" rows="2" placeholder="Rua, número, bairro, cidade, CEP..."></textarea>
+            </div>
+          </div>
         </div>
 
         <!-- Info retirada -->
         <div id="info-retirada" class="hidden">
-          <div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:var(--radius-sm);padding:0.75rem;margin-bottom:0.75rem;font-size:0.85rem;color:var(--cinza-medio)">
-            🗓️ A retirada deve ser agendada com nossa equipe. Após confirmar o pedido, entre em contato pelo WhatsApp para agendar.
+          <div style="background:rgba(249,115,22,0.08);border:2px solid #F97316;border-radius:var(--radius-sm);padding:0.75rem;margin-bottom:0.75rem;font-size:0.85rem;color:var(--cinza-medio);display:flex;gap:0.6rem;align-items:flex-start">
+            <span style="font-size:1.15rem;flex-shrink:0;line-height:1.3;color:#F97316">⚠️</span>
+            <span>A retirada deve ser agendada com nossa equipe. Após confirmar o pedido, entre em contato pelo WhatsApp para agendar.</span>
           </div>
           <a href="https://wa.me/5511966697771" target="_blank" class="btn btn-ghost btn-sm" style="border-color:#25d366;color:#25d366">
             💬 Agendar retirada no WhatsApp ↗
@@ -125,7 +159,7 @@
         <div class="card-header">
           <span class="card-titulo">📝 Observações (opcional)</span>
         </div>
-        <textarea id="observacoes" class="form-control" placeholder="Alguma instrução especial para este pedido?" rows="3"></textarea>
+        <textarea id="observacoes" class="form-control" placeholder="Alguma instrução especial para este pedido?" rows="3" oninput="localStorage.setItem('distribui_obs_geral', this.value)"></textarea>
       </div>
 
       <!-- Botão de confirmação -->
@@ -150,7 +184,7 @@
       <div style="background:rgba(37,211,102,0.08);border:2px solid #25d366;border-radius:var(--radius);padding:1.25rem;margin-bottom:1.5rem">
         <div style="font-weight:700;font-size:1rem;margin-bottom:0.5rem">📲 Envie seu pedido pelo WhatsApp</div>
         <div style="font-size:0.85rem;color:var(--cinza-medio);margin-bottom:1rem">Confirme seu pedido enviando os detalhes para nossa equipe via WhatsApp.</div>
-        <a id="btn-whatsapp" href="#" target="_blank" class="btn btn-lg" style="background:#25d366;border-color:#25d366;color:#fff;display:inline-flex;align-items:center;gap:0.5rem;font-size:1rem">
+        <a id="btn-whatsapp" href="#" target="_blank" class="btn btn-lg" style="background:#25d366;border-color:#25d366;color:#fff;display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;gap:0.5rem;font-size:1rem;word-break:break-word">
           💬 Enviar pedido pelo WhatsApp ↗
         </a>
       </div>
@@ -161,6 +195,57 @@
       </div>
     </div>
   </div>
+
+  <!-- Bottom navigation mobile -->
+  <style>
+    @media (max-width: 767px) {
+      .pedido-bottom-nav { display: flex !important; }
+      .container { padding-bottom: 4.5rem; }
+      .whatsapp-suporte-fab { display: none !important; }
+    }
+    @media (min-width: 768px) { .pedido-bottom-nav { display: none !important; } }
+    .pedido-bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--bg-card);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: none; z-index: 400;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.25);
+    }
+    .pedido-bn-item {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 0.5rem 0; color: var(--cinza-medio);
+      text-decoration: none; background: none; border: none;
+      cursor: pointer; font-family: inherit; gap: 0.12rem;
+      font-size: 0.65rem; font-weight: 500; transition: color 0.12s;
+    }
+    .pedido-bn-item.ativo { color: #F97316; }
+    .pedido-bn-item svg { display: block; }
+  </style>
+  <nav class="pedido-bottom-nav">
+    <a href="/catalogo.html" class="pedido-bn-item">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+        <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+      </svg>
+      <span>Catálogo</span>
+    </a>
+    <a href="/historico.html" class="pedido-bn-item">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <line x1="8" y1="8" x2="16" y2="8"/>
+        <line x1="8" y1="12" x2="16" y2="12"/>
+        <line x1="8" y1="16" x2="12" y2="16"/>
+      </svg>
+      <span>Meus Pedidos</span>
+    </a>
+    <a href="https://wa.me/5511966697771" target="_blank" class="pedido-bn-item">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="#25d366">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+      </svg>
+      <span>Suporte</span>
+    </a>
+  </nav>
 
   <script src="js/api.js"></script>
   <script src="js/carrinho.js"></script>
@@ -182,12 +267,14 @@
     let formasLiberadas = [];
     let formaSelecionada = null;
     let tipoEntregaSelecionado = null;
+    let perfilCliente = null; // perfil completo do cliente, incluindo campos de endereço
 
     // Carrega formas liberadas do perfil do cliente
     async function inicializar() {
       try {
         const perfil = await apiGet('/auth/perfil');
         const c = perfil.usuario;
+        perfilCliente = c;
         const todasLiberadas = Array.isArray(c.formas_pagamento_liberadas) && c.formas_pagamento_liberadas.length > 0
           ? c.formas_pagamento_liberadas
           : (c.forma_pagamento ? [c.forma_pagamento] : []);
@@ -211,9 +298,13 @@
       document.getElementById('conteudo-pedido').classList.remove('hidden');
 
       renderizarItens();
+      restaurarObservacoes();
       renderizarPagamento();
       atualizarResumo();
       configurarEntrega();
+
+      // Enriquece fotos de itens antigos sem foto e re-renderiza
+      enriquecerFotosCarrinho().then(atualizou => { if (atualizou) renderizarItens(); });
     }
 
     // Calcula previsão de entrega (próximo dia útil)
@@ -238,21 +329,70 @@
     }
 
     function renderizarItens() {
+      const itensAtuais = getCarrinho(); // sempre lê do localStorage para pegar fotos atualizadas
       const el = document.getElementById('lista-itens-pedido');
-      el.innerHTML = itens.map(item => `
-        <div style="display:flex;align-items:center;gap:1rem;padding:0.85rem 0;border-bottom:1px solid rgba(255,255,255,0.05)">
-          ${item.foto
-            ? `<img src="${item.foto}" alt="${item.nome}" style="width:56px;height:56px;object-fit:cover;border-radius:var(--radius-sm)" onerror="this.style.display='none'">`
-            : `<div style="width:56px;height:56px;background:var(--bg-input);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro)">📦</div>`
-          }
-          <div style="flex:1">
-            <div style="font-weight:600">${item.nome}</div>
-            ${item.codigo ? `<div style="font-size:0.78rem;color:var(--cinza-escuro)">Cód: ${item.codigo}</div>` : ''}
-            <div style="font-size:0.85rem;color:var(--cinza-medio)">${item.quantidade} × ${formatarDinheiro(item.precoUnitario)}</div>
+      el.innerHTML = itensAtuais.map(item => {
+        const imgSrc = item.foto || (item.blingProdutoId ? `/uploads/produtos/${item.blingProdutoId}.jpg` : null);
+        return `
+        <div style="padding:0.85rem 0;border-bottom:1px solid rgba(255,255,255,0.05)">
+          <div style="display:flex;align-items:center;gap:1rem">
+            ${imgSrc
+              ? `<img src="${imgSrc}" alt="${item.nome}" style="width:56px;height:56px;object-fit:cover;border-radius:var(--radius-sm);flex-shrink:0" onerror="this.outerHTML='<div style=width:56px;height:56px;background:var(--bg-input);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro);flex-shrink:0>📦</div>'">`
+              : `<div style="width:56px;height:56px;background:var(--bg-input);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:var(--cinza-escuro);flex-shrink:0">📦</div>`
+            }
+            <div style="flex:1">
+              <div style="font-weight:600">${item.nome}</div>
+              ${item.codigo ? `<div style="font-size:0.78rem;color:var(--cinza-escuro)">Cód: ${item.codigo}</div>` : ''}
+              <div style="font-size:0.85rem;color:var(--cinza-medio)">${item.quantidade} × ${formatarDinheiro(item.precoUnitario)}</div>
+            </div>
+            <div style="font-weight:700;color:var(--verde);flex-shrink:0">${formatarDinheiro(item.precoUnitario * item.quantidade)}</div>
           </div>
-          <div style="font-weight:700;color:var(--verde)">${formatarDinheiro(item.precoUnitario * item.quantidade)}</div>
-        </div>
-      `).join('') + `<div style="text-align:right;padding-top:0.5rem;font-size:0.85rem;color:var(--cinza-medio)">${itens.length} produto${itens.length !== 1 ? 's' : ''}</div>`;
+          <div style="padding-left:72px;margin-top:0.3rem">
+            <button onclick="toggleObs(${item.produtoId})" style="font-size:0.72rem;color:var(--cinza-medio);background:none;border:none;cursor:pointer;padding:0;text-decoration:underline">+ Adicionar observação</button>
+            <div id="obs-wrap-${item.produtoId}" style="display:none;margin-top:0.3rem">
+              <textarea id="obs-${item.produtoId}" class="form-control" rows="2" placeholder="Observação para este item..." style="font-size:0.82rem;padding:0.4rem;resize:vertical" oninput="salvarObsItem(${item.produtoId}, this.value)"></textarea>
+            </div>
+          </div>
+        </div>`;
+      }).join('') + `<div style="text-align:right;padding-top:0.5rem;font-size:0.85rem;color:var(--cinza-medio)">${itensAtuais.length} produto${itensAtuais.length !== 1 ? 's' : ''}</div>`;
+    }
+
+    function salvarObsItem(produtoId, valor) {
+      try {
+        const mapa = JSON.parse(localStorage.getItem('distribui_obs_itens') || '{}');
+        if (valor.trim()) mapa[produtoId] = valor;
+        else delete mapa[produtoId];
+        localStorage.setItem('distribui_obs_itens', JSON.stringify(mapa));
+      } catch {}
+    }
+
+    function restaurarObservacoes() {
+      try {
+        const mapa = JSON.parse(localStorage.getItem('distribui_obs_itens') || '{}');
+        Object.entries(mapa).forEach(([id, valor]) => {
+          const wrap = document.getElementById(`obs-wrap-${id}`);
+          const ta = document.getElementById(`obs-${id}`);
+          if (wrap && ta && valor) {
+            wrap.style.display = 'block';
+            ta.value = valor;
+          }
+        });
+        const obsGeral = localStorage.getItem('distribui_obs_geral') || '';
+        if (obsGeral) document.getElementById('observacoes').value = obsGeral;
+      } catch {}
+    }
+
+    function limparObservacoesLocais() {
+      localStorage.removeItem('distribui_obs_itens');
+      localStorage.removeItem('distribui_obs_geral');
+    }
+
+    function toggleObs(produtoId) {
+      const wrap = document.getElementById(`obs-wrap-${produtoId}`);
+      if (!wrap) return;
+      const aberto = wrap.style.display !== 'none';
+      wrap.style.display = aberto ? 'none' : 'block';
+      if (!aberto) document.getElementById(`obs-${produtoId}`)?.focus();
     }
 
     function atualizarResumo() {
@@ -318,11 +458,17 @@
       atualizarResumo();
     }
 
+    let enderecoBlingSalvo = null;
+    let tipoEnderecoSelecionado = 'manual'; // 'bling' | 'manual'
+
     function configurarEntrega() {
       document.querySelectorAll('input[name="tipo-entrega"]').forEach(radio => {
         radio.addEventListener('change', function() {
           tipoEntregaSelecionado = this.value;
           atualizarVisualEntrega();
+          if (this.value === 'entrega' && enderecoBlingSalvo === null) {
+            buscarEnderecooBling();
+          }
         });
       });
     }
@@ -338,6 +484,77 @@
 
       infoEntrega.classList.toggle('hidden', tipoEntregaSelecionado !== 'entrega');
       infoRetirada.classList.toggle('hidden', tipoEntregaSelecionado !== 'retirada');
+    }
+
+    function formatarEnderecoTexto(end) {
+      if (!end || typeof end !== 'object') return '';
+      const s = f => (typeof f === 'string' ? f.trim() : '') || '';
+      const linha1 = [s(end.logradouro), s(end.numero), s(end.complemento)].filter(Boolean).join(', ');
+      const cidadeEstado = s(end.cidade) && s(end.estado)
+        ? `${s(end.cidade)}/${s(end.estado)}`
+        : (s(end.cidade) || s(end.estado));
+      const linha2 = [s(end.bairro), cidadeEstado, s(end.cep) ? `CEP ${s(end.cep)}` : ''].filter(Boolean).join(' - ');
+      return [linha1, linha2].filter(Boolean).join(' - ');
+    }
+
+    async function buscarEnderecooBling() {
+      document.getElementById('loading-bling-end').style.display = 'block';
+      try {
+        // Tenta endereço já salvo no banco (retornado pelo perfil)
+        let end = null;
+        if (perfilCliente?.endereco_logradouro || perfilCliente?.endereco_cep) {
+          end = {
+            logradouro:  perfilCliente.endereco_logradouro  || '',
+            numero:      perfilCliente.endereco_numero      || '',
+            complemento: perfilCliente.endereco_complemento || '',
+            bairro:      perfilCliente.endereco_bairro      || '',
+            cidade:      perfilCliente.endereco_cidade      || '',
+            estado:      perfilCliente.endereco_estado      || '',
+            cep:         perfilCliente.endereco_cep         || ''
+          };
+        } else {
+          // Fallback: busca no Bling (ou no banco via controller)
+          end = await apiGet('/clientes/endereco-bling');
+        }
+
+        enderecoBlingSalvo = end;
+        const textoEnd = formatarEnderecoTexto(end);
+        if (!textoEnd) throw new Error('Endereço vazio');
+
+        document.getElementById('texto-bling-end').textContent = textoEnd;
+        document.getElementById('bloco-bling-end').style.display = 'block';
+
+        selecionarTipoEndereco('bling');
+        document.getElementById('radio-end-bling').checked = true;
+      } catch {
+        enderecoBlingSalvo = false;
+      } finally {
+        document.getElementById('loading-bling-end').style.display = 'none';
+      }
+    }
+
+    function selecionarTipoEndereco(tipo) {
+      tipoEnderecoSelecionado = tipo;
+
+      const boxBling  = document.getElementById('box-end-bling');
+      const boxManual = document.getElementById('box-end-manual');
+      const campoEnd  = document.getElementById('campo-endereco');
+
+      if (boxBling) {
+        boxBling.style.borderColor  = tipo === 'bling'  ? 'var(--laranja)' : 'rgba(255,255,255,0.1)';
+        boxManual.style.borderColor = tipo === 'manual' ? 'var(--laranja)' : 'rgba(255,255,255,0.1)';
+      }
+
+      if (tipo === 'bling' && enderecoBlingSalvo) {
+        campoEnd.value = formatarEnderecoTexto(enderecoBlingSalvo);
+        campoEnd.readOnly = true;
+        campoEnd.style.opacity = '0.7';
+      } else {
+        campoEnd.value = '';
+        campoEnd.readOnly = false;
+        campoEnd.style.opacity = '';
+        campoEnd.placeholder = 'Rua, número, bairro, cidade, CEP...';
+      }
     }
 
     // Confirma e envia o pedido
@@ -360,12 +577,19 @@
       btn.disabled = true;
       btn.textContent = 'Enviando pedido...';
 
+      // Coleta observações por item antes de qualquer alteração de DOM
+      const obsMap = {};
+      itens.forEach(i => {
+        const val = document.getElementById(`obs-${i.produtoId}`)?.value?.trim() || null;
+        if (val) obsMap[i.produtoId] = val;
+      });
+
       // Guarda cópia dos itens antes de limpar o carrinho
-      const itensParaWhatsApp = [...itens];
+      const itensParaWhatsApp = itens.map(i => ({ ...i, observacoes: obsMap[i.produtoId] || null }));
 
       try {
         const payload = {
-          itens: itens.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade })),
+          itens: itens.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade, observacoes: obsMap[i.produtoId] || null })),
           observacoes: document.getElementById('observacoes').value || null,
           formaPagamento: formaSelecionada,
           tipoEntrega: tipoEntregaSelecionado,
@@ -378,6 +602,7 @@
         const p = resposta.pedido;
 
         limparCarrinho();
+        limparObservacoesLocais();
         document.getElementById('conteudo-pedido').classList.add('hidden');
         document.getElementById('pedido-enviado').classList.remove('hidden');
 
@@ -408,6 +633,7 @@
 
       itensList.forEach(i => {
         msg += `- ${i.nome} (${i.quantidade}×) — ${formatarDinheiro(i.precoUnitario * i.quantidade)}\n`;
+        if (i.observacoes) msg += `  Obs: ${i.observacoes}\n`;
       });
 
       msg += `\n*Subtotal:* ${formatarDinheiro(pedido.subtotal)}`;
@@ -434,5 +660,9 @@
     selecionarForma(formaSelecionada || '');
     inicializar();
   </script>
+
+  <a class="whatsapp-suporte-fab" href="https://wa.me/5511966697771?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20com%20meu%20pedido." target="_blank" title="Falar com suporte">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+  </a>
 </body>
 </html>

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <title>Distribui+ — Grupos de Produtos</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-logo">
+      <img src="../assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
+      <span class="header-logo-texto">Distribui<span>+</span></span>
+    </div>
+    <div class="header-usuario">
+      <button class="btn btn-ghost btn-sm" title="Copiar link do sistema" onclick="navigator.clipboard.writeText('https://pedidos.reidokit.com.br').then(()=>toast('Link copiado!')).catch(()=>toast('Erro ao copiar','erro'))">🔗 Link</button>
+      <span class="badge badge-laranja">Admin</span>
+      <button class="btn-sair" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout-admin">
+    <aside class="sidebar">
+      <div class="sidebar-secao">Principal</div>
+      <a href="dashboard.html" class="sidebar-link">📊 Dashboard</a>
+      <a href="pedidos.html" class="sidebar-link">📋 Pedidos</a>
+      <div class="sidebar-secao">Gestão</div>
+      <a href="clientes.html" class="sidebar-link">👥 Clientes</a>
+      <a href="produtos.html" class="sidebar-link">📦 Produtos</a>
+      <a href="grupos.html" class="sidebar-link ativo">🗂️ Grupos</a>
+      <div class="sidebar-secao">Produção</div>
+      <a href="producao.html" class="sidebar-link">🏭 Produção</a>
+    </aside>
+
+    <main class="admin-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem">
+        <h1 class="page-title" style="margin-bottom:0">Grupos de Produtos</h1>
+        <button class="btn btn-primary" onclick="abrirModalGrupo()">+ Novo Grupo</button>
+      </div>
+
+      <p style="color:var(--cinza-medio);font-size:0.88rem;margin-bottom:1.25rem">
+        Grupos agrupam variações de um mesmo produto no catálogo. O cliente vê um card único e escolhe a variação no modal.
+      </p>
+
+      <!-- Filtros -->
+      <div class="filtros-bar" style="margin-bottom:1.25rem">
+        <div class="input-busca">
+          <input type="text" id="busca" class="form-control" placeholder="Buscar por nome..." oninput="debounce()">
+        </div>
+        <select id="filtro-ativo" class="form-control" style="width:auto" onchange="carregarGrupos()">
+          <option value="">Todos</option>
+          <option value="true" selected>Ativos</option>
+          <option value="false">Inativos</option>
+        </select>
+        <span id="total-span" style="font-size:0.85rem;color:var(--cinza-medio)"></span>
+      </div>
+
+      <div id="loading" class="loading-wrapper"><div class="spinner"></div></div>
+      <div id="lista-grupos"></div>
+      <div id="estado-vazio" class="estado-vazio hidden">
+        <div class="estado-vazio-icon">🗂️</div>
+        <h3>Nenhum grupo encontrado</h3>
+        <p>Crie um grupo para agrupar variações de produtos no catálogo.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal criar/editar grupo -->
+  <div id="modal-grupo" class="modal-overlay hidden">
+    <div class="modal" style="max-width:760px;max-height:90vh;overflow-y:auto">
+      <div class="modal-header">
+        <h2 class="modal-titulo" id="modal-titulo">Novo Grupo</h2>
+        <button class="btn-fechar-modal" onclick="fecharModal()">✕</button>
+      </div>
+
+      <input type="hidden" id="grupo-id">
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+        <div style="grid-column:1/-1">
+          <label class="form-label">Nome do grupo <span class="obrigatorio">*</span></label>
+          <input type="text" id="grupo-nome" class="form-control" placeholder="Ex: Kit Activia Morango">
+        </div>
+        <div style="grid-column:1/-1">
+          <label class="form-label">Descrição (opcional)</label>
+          <textarea id="grupo-descricao" class="form-control" rows="2" placeholder="Descreva o grupo..."></textarea>
+        </div>
+        <div>
+          <label class="form-label">Categoria</label>
+          <select id="grupo-categoria" class="form-control">
+            <option value="">Sem categoria</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Status</label>
+          <select id="grupo-ativo" class="form-control">
+            <option value="true">Ativo</option>
+            <option value="false">Inativo</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Seleção de produtos -->
+      <div style="margin-bottom:1rem">
+        <label class="form-label">Produtos do grupo</label>
+        <div class="filtros-bar" style="margin-bottom:0.75rem">
+          <div class="input-busca" style="flex:1">
+            <input type="text" id="busca-produto-modal" class="form-control" placeholder="Buscar produto para adicionar..."
+              oninput="buscarProdutosModal()">
+          </div>
+        </div>
+
+        <!-- Produtos selecionados -->
+        <div id="produtos-selecionados" style="margin-bottom:0.75rem"></div>
+
+        <!-- Lista de produtos para selecionar -->
+        <div id="lista-produtos-modal" style="max-height:240px;overflow-y:auto;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm)">
+          <div id="loading-produtos-modal" style="padding:1rem;text-align:center;color:var(--cinza-medio)">Carregando produtos...</div>
+        </div>
+      </div>
+
+      <div class="modal-acoes" style="justify-content:flex-end;gap:0.75rem">
+        <button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarGrupo()" id="btn-salvar">Salvar Grupo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal confirmar exclusão -->
+  <div id="modal-excluir" class="modal-overlay hidden">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header">
+        <h2 class="modal-titulo">Excluir Grupo</h2>
+        <button class="btn-fechar-modal" onclick="fecharModalExcluir()">✕</button>
+      </div>
+      <p style="color:var(--cinza-medio);margin-bottom:1.5rem">
+        Tem certeza que deseja excluir o grupo <strong id="nome-excluir"></strong>? Esta ação não pode ser desfeita.
+      </p>
+      <div class="modal-acoes" style="justify-content:flex-end;gap:0.75rem">
+        <button class="btn btn-ghost" onclick="fecharModalExcluir()">Cancelar</button>
+        <button class="btn btn-danger" onclick="confirmarExcluir()" id="btn-excluir-confirm">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (!exigirLogin()) throw new Error('Não autorizado');
+    if (!isAdmin()) { window.location.href = '/admin/dashboard.html'; }
+    inicializarHeader();
+
+    let grupoIdExcluir = null;
+    let todosProdutos = [];
+    let produtosSelecionados = []; // [{produtoId, nome, preco_base, foto_url, ordem}]
+    let debounceTimer = null;
+
+    function debounce() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(carregarGrupos, 350);
+    }
+
+    // ─── LISTAGEM ───────────────────────────────────────────────
+    async function carregarGrupos() {
+      const busca = document.getElementById('busca').value;
+      const ativo = document.getElementById('filtro-ativo').value;
+
+      document.getElementById('loading').classList.remove('hidden');
+      document.getElementById('lista-grupos').innerHTML = '';
+      document.getElementById('estado-vazio').classList.add('hidden');
+
+      try {
+        const params = new URLSearchParams({ busca, limite: 100 });
+        if (ativo) params.set('ativo', ativo);
+        const dados = await apiGet(`/grupos?${params}`);
+
+        document.getElementById('total-span').textContent =
+          `${dados.total} grupo${dados.total !== 1 ? 's' : ''}`;
+
+        if (!dados.dados || dados.dados.length === 0) {
+          document.getElementById('estado-vazio').classList.remove('hidden');
+        } else {
+          renderizarGrupos(dados.dados);
+        }
+      } catch (e) {
+        toast(e.message, 'erro');
+      } finally {
+        document.getElementById('loading').classList.add('hidden');
+      }
+    }
+
+    function renderizarGrupos(grupos) {
+      const el = document.getElementById('lista-grupos');
+      el.innerHTML = `
+        <table class="tabela" style="width:100%">
+          <thead><tr>
+            <th>Nome</th>
+            <th>Categoria</th>
+            <th style="text-align:center">Produtos</th>
+            <th style="text-align:center">Status</th>
+            <th style="text-align:right">Ações</th>
+          </tr></thead>
+          <tbody>
+            ${grupos.map(g => `
+              <tr>
+                <td>
+                  <div style="font-weight:600">${g.nome}</div>
+                  ${g.descricao ? `<div style="font-size:0.78rem;color:var(--cinza-escuro)">${g.descricao}</div>` : ''}
+                </td>
+                <td style="color:var(--cinza-medio)">${g.categoria_nome || '—'}</td>
+                <td style="text-align:center">${g.total_produtos}</td>
+                <td style="text-align:center">
+                  <span class="badge ${g.ativo ? 'badge-verde' : 'badge-cinza'}">${g.ativo ? 'Ativo' : 'Inativo'}</span>
+                </td>
+                <td style="text-align:right">
+                  <button class="btn btn-ghost btn-sm" onclick="editarGrupo(${g.id})">✏️ Editar</button>
+                  <button class="btn btn-ghost btn-sm" style="color:var(--vermelho)" onclick="abrirModalExcluir(${g.id}, '${g.nome.replace(/'/g,"\\'")}')">🗑️</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    // ─── MODAL CRIAR/EDITAR ──────────────────────────────────────
+    async function abrirModalGrupo() {
+      produtosSelecionados = [];
+      document.getElementById('grupo-id').value = '';
+      document.getElementById('grupo-nome').value = '';
+      document.getElementById('grupo-descricao').value = '';
+      document.getElementById('grupo-categoria').value = '';
+      document.getElementById('grupo-ativo').value = 'true';
+      document.getElementById('modal-titulo').textContent = 'Novo Grupo';
+      document.getElementById('modal-grupo').classList.remove('hidden');
+      document.getElementById('busca-produto-modal').value = '';
+
+      await carregarCategoriasModal();
+      await carregarProdutosModal();
+      renderizarSelecionados();
+    }
+
+    async function editarGrupo(id) {
+      document.getElementById('grupo-id').value = id;
+      document.getElementById('modal-titulo').textContent = 'Editar Grupo';
+      document.getElementById('modal-grupo').classList.remove('hidden');
+
+      const btn = document.getElementById('btn-salvar');
+      btn.disabled = true;
+      btn.textContent = 'Carregando...';
+
+      try {
+        await carregarCategoriasModal();
+        await carregarProdutosModal();
+
+        const grupo = await apiGet(`/grupos/${id}`);
+        document.getElementById('grupo-id').value = grupo.id;
+        document.getElementById('grupo-nome').value = grupo.nome;
+        document.getElementById('grupo-descricao').value = grupo.descricao || '';
+        document.getElementById('grupo-categoria').value = grupo.categoria_id || '';
+        document.getElementById('grupo-ativo').value = String(grupo.ativo);
+
+        produtosSelecionados = (grupo.itens || []).map(item => ({
+          produtoId: item.produto_id,
+          nome: item.nome,
+          preco_base: item.preco_base,
+          foto_url: item.foto_url,
+          fotos: item.fotos || [],
+          ordem: item.ordem
+        }));
+        renderizarSelecionados();
+        renderizarListaProdutosModal(document.getElementById('busca-produto-modal').value);
+      } catch (e) {
+        toast(e.message, 'erro');
+        fecharModal();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Grupo';
+      }
+    }
+
+    function fecharModal() {
+      document.getElementById('modal-grupo').classList.add('hidden');
+      produtosSelecionados = [];
+    }
+
+    async function carregarCategoriasModal() {
+      const sel = document.getElementById('grupo-categoria');
+      const valorAtual = sel.value;
+      sel.innerHTML = '<option value="">Sem categoria</option>';
+      try {
+        const cats = await apiGet('/categorias');
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.nome;
+          sel.appendChild(opt);
+        });
+        sel.value = valorAtual;
+      } catch {}
+    }
+
+    async function carregarProdutosModal() {
+      const loadingEl = document.getElementById('loading-produtos-modal');
+      if (loadingEl) { loadingEl.style.display = 'block'; loadingEl.textContent = 'Carregando produtos...'; }
+      try {
+        const dados = await apiGet('/produtos?limite=500&ativo=true');
+        todosProdutos = dados.dados || [];
+        renderizarListaProdutosModal('');
+      } catch (e) {
+        document.getElementById('loading-produtos-modal').textContent = 'Erro ao carregar produtos.';
+      }
+    }
+
+    function buscarProdutosModal() {
+      renderizarListaProdutosModal(document.getElementById('busca-produto-modal').value);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function renderizarListaProdutosModal(busca) {
+      const container = document.getElementById('lista-produtos-modal');
+      const loading = document.getElementById('loading-produtos-modal');
+      if (loading) loading.style.display = 'none';
+
+      const termo = (busca || '').toLowerCase();
+      const jaAdicionados = new Set(produtosSelecionados.map(p => p.produtoId));
+      const filtrados = todosProdutos.filter(p =>
+        !jaAdicionados.has(p.id) &&
+        (p.nome.toLowerCase().includes(termo) || (p.codigo || '').toLowerCase().includes(termo))
+      ).slice(0, 50);
+
+      container.innerHTML = '';
+
+      if (filtrados.length === 0) {
+        const vazio = document.createElement('div');
+        vazio.style.cssText = 'padding:1rem;text-align:center;color:var(--cinza-medio);font-size:0.85rem';
+        vazio.textContent = busca ? 'Nenhum produto encontrado.' : 'Todos os produtos já foram adicionados.';
+        container.appendChild(vazio);
+        return;
+      }
+
+      filtrados.forEach(p => {
+        const foto = p.fotos?.[0] ? `/uploads/produtos/${p.fotos[0].filename}` : (p.foto_url || null);
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0.75rem;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.05);transition:background 0.15s';
+        div.addEventListener('mouseover', () => { div.style.background = 'rgba(255,255,255,0.04)'; });
+        div.addEventListener('mouseout',  () => { div.style.background = ''; });
+        div.addEventListener('click', () => adicionarProduto(p));
+
+        const fotoHtml = foto
+          ? `<img src="${escapeHtml(foto)}" style="width:36px;height:36px;object-fit:cover;border-radius:4px;flex-shrink:0" onerror="this.style.display='none'">`
+          : `<div style="width:36px;height:36px;background:var(--bg-input);border-radius:4px;display:flex;align-items:center;justify-content:center">📦</div>`;
+
+        div.innerHTML = `
+          ${fotoHtml}
+          <div style="flex:1;min-width:0">
+            <div style="font-size:0.88rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.nome)}</div>
+            ${p.codigo ? `<div style="font-size:0.75rem;color:var(--cinza-escuro)">Cód: ${escapeHtml(p.codigo)}</div>` : ''}
+          </div>
+          <div style="font-size:0.82rem;color:var(--verde);flex-shrink:0">${formatarDinheiro(p.preco_base)}</div>
+          <span style="font-size:0.75rem;background:rgba(255,255,255,0.07);border-radius:4px;padding:2px 6px;color:var(--cinza-medio)">+ Adicionar</span>`;
+
+        container.appendChild(div);
+      });
+    }
+
+    function adicionarProduto(p) {
+      if (produtosSelecionados.find(s => s.produtoId === p.id)) return;
+      produtosSelecionados.push({
+        produtoId: p.id,
+        nome: p.nome,
+        preco_base: p.preco_base,
+        foto_url: p.foto_url || '',
+        ordem: produtosSelecionados.length
+      });
+      renderizarSelecionados();
+      renderizarListaProdutosModal(document.getElementById('busca-produto-modal').value);
+    }
+
+    function removerProduto(produtoId) {
+      produtosSelecionados = produtosSelecionados.filter(p => p.produtoId !== produtoId);
+      produtosSelecionados.forEach((p, i) => { p.ordem = i; });
+      renderizarSelecionados();
+      renderizarListaProdutosModal(document.getElementById('busca-produto-modal').value);
+    }
+
+    function moverProduto(produtoId, direcao) {
+      const idx = produtosSelecionados.findIndex(p => p.produtoId === produtoId);
+      if (idx < 0) return;
+      const novoIdx = idx + direcao;
+      if (novoIdx < 0 || novoIdx >= produtosSelecionados.length) return;
+      const temp = produtosSelecionados[idx];
+      produtosSelecionados[idx] = produtosSelecionados[novoIdx];
+      produtosSelecionados[novoIdx] = temp;
+      produtosSelecionados.forEach((p, i) => { p.ordem = i; });
+      renderizarSelecionados();
+    }
+
+    function renderizarSelecionados() {
+      const el = document.getElementById('produtos-selecionados');
+      if (produtosSelecionados.length === 0) {
+        el.innerHTML = `<div style="padding:0.75rem;background:rgba(255,255,255,0.03);border-radius:var(--radius-sm);color:var(--cinza-escuro);font-size:0.85rem;text-align:center">
+          Nenhum produto selecionado. Busque e clique para adicionar.
+        </div>`;
+        return;
+      }
+      el.innerHTML = `
+        <div style="background:rgba(255,255,255,0.03);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:0.25rem">
+          ${produtosSelecionados.map((p, i) => {
+            const foto = p.foto_url || null;
+            return `
+            <div style="display:flex;align-items:center;gap:0.6rem;padding:0.5rem 0.75rem;border-bottom:1px solid rgba(255,255,255,0.05)">
+              <span style="color:var(--cinza-escuro);font-size:0.78rem;min-width:20px;text-align:center">${i + 1}</span>
+              ${foto
+                ? `<img src="${foto}" style="width:32px;height:32px;object-fit:cover;border-radius:4px;flex-shrink:0" onerror="this.style.display='none'">`
+                : `<div style="width:32px;height:32px;background:var(--bg-input);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:0.8rem">📦</div>`
+              }
+              <div style="flex:1;min-width:0">
+                <div style="font-size:0.85rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.nome}</div>
+                <div style="font-size:0.75rem;color:var(--verde)">${formatarDinheiro(p.preco_base)}</div>
+              </div>
+              <div style="display:flex;gap:0.25rem;flex-shrink:0">
+                <button class="btn btn-ghost btn-sm" style="padding:2px 6px;font-size:0.78rem" title="Mover para cima"
+                  onclick="moverProduto(${p.produtoId}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
+                <button class="btn btn-ghost btn-sm" style="padding:2px 6px;font-size:0.78rem" title="Mover para baixo"
+                  onclick="moverProduto(${p.produtoId}, 1)" ${i === produtosSelecionados.length - 1 ? 'disabled' : ''}>↓</button>
+                <button class="btn btn-ghost btn-sm" style="padding:2px 6px;font-size:0.78rem;color:var(--vermelho)" title="Remover"
+                  onclick="removerProduto(${p.produtoId})">✕</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div style="font-size:0.78rem;color:var(--cinza-escuro)">${produtosSelecionados.length} produto${produtosSelecionados.length !== 1 ? 's' : ''} no grupo</div>`;
+    }
+
+    async function salvarGrupo() {
+      const nome = document.getElementById('grupo-nome').value.trim();
+      if (!nome) { toast('Informe o nome do grupo.', 'aviso'); return; }
+      if (produtosSelecionados.length < 2) {
+        toast('Adicione pelo menos 2 produtos ao grupo.', 'aviso'); return;
+      }
+
+      const btn = document.getElementById('btn-salvar');
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+
+      const payload = {
+        nome,
+        descricao: document.getElementById('grupo-descricao').value.trim() || null,
+        categoriaId: parseInt(document.getElementById('grupo-categoria').value) || null,
+        ativo: document.getElementById('grupo-ativo').value === 'true',
+        itens: produtosSelecionados.map((p, i) => ({ produtoId: p.produtoId, ordem: i }))
+      };
+
+      try {
+        const id = document.getElementById('grupo-id').value;
+        if (id) {
+          await apiPut(`/grupos/${id}`, payload);
+          toast('Grupo atualizado com sucesso!');
+        } else {
+          await apiPost('/grupos', payload);
+          toast('Grupo criado com sucesso!');
+        }
+        fecharModal();
+        carregarGrupos();
+      } catch (e) {
+        toast(e.message, 'erro');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Grupo';
+      }
+    }
+
+    // ─── EXCLUSÃO ────────────────────────────────────────────────
+    function abrirModalExcluir(id, nome) {
+      grupoIdExcluir = id;
+      document.getElementById('nome-excluir').textContent = nome;
+      document.getElementById('modal-excluir').classList.remove('hidden');
+    }
+
+    function fecharModalExcluir() {
+      document.getElementById('modal-excluir').classList.add('hidden');
+      grupoIdExcluir = null;
+    }
+
+    async function confirmarExcluir() {
+      if (!grupoIdExcluir) return;
+      const btn = document.getElementById('btn-excluir-confirm');
+      btn.disabled = true;
+      try {
+        await apiDelete(`/grupos/${grupoIdExcluir}`);
+        toast('Grupo excluído com sucesso!');
+        fecharModalExcluir();
+        carregarGrupos();
+      } catch (e) {
+        toast(e.message, 'erro');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Fecha modal clicando fora
+    document.getElementById('modal-grupo').addEventListener('click', function(e) {
+      if (e.target === this) fecharModal();
+    });
+    document.getElementById('modal-excluir').addEventListener('click', function(e) {
+      if (e.target === this) fecharModalExcluir();
+    });
+
+    carregarGrupos();
+  </script>
+</body>
+</html>

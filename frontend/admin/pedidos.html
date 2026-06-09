@@ -15,7 +15,7 @@
       <span class="header-logo-texto">Distribui<span>+</span></span>
     </div>
     <div class="header-usuario">
-      <span id="header-usuario-nome"></span>
+      <button class="btn btn-ghost btn-sm" title="Copiar link do sistema" onclick="navigator.clipboard.writeText('https://pedidos.reidokit.com.br').then(()=>toast('Link copiado!')).catch(()=>toast('Erro ao copiar','erro'))">🔗 Link</button>
       <span class="badge badge-laranja">Admin</span>
       <button class="btn-sair" id="btn-sair">Sair</button>
     </div>
@@ -29,6 +29,7 @@
       <div class="sidebar-secao">Gestão</div>
       <a href="clientes.html" class="sidebar-link">👥 Clientes</a>
       <a href="produtos.html" class="sidebar-link">📦 Produtos</a>
+      <a href="grupos.html" class="sidebar-link">🗂️ Grupos</a>
       <div class="sidebar-secao">Produção</div>
       <a href="producao.html" class="sidebar-link">🏭 Produção</a>
     </aside>
@@ -103,19 +104,26 @@
   </div>
 
   <script src="../js/api.js"></script>
+  <script src="../js/qz-tray.js"></script>
+  <script src="../js/qztray.js"></script>
   <script>
     if (!exigirAdmin()) throw new Error('Não autorizado');
     inicializarHeader();
 
     let pagina = 1, totalPaginas = 1;
+    let _ultimoHashPedidos = '';
+    function _hashPedidos(pedidos) { return pedidos.map(p => `${p.id}:${p.status}`).join('|'); }
 
-    async function carregarPedidos() {
-      document.getElementById('loading').classList.remove('hidden');
-      document.getElementById('tabela-wrapper').classList.add('hidden');
-      document.getElementById('vazio').classList.add('hidden');
+    async function carregarPedidos(silencioso = false) {
+      if (!silencioso) {
+        document.getElementById('loading').classList.remove('hidden');
+        document.getElementById('tabela-wrapper').classList.add('hidden');
+        document.getElementById('vazio').classList.add('hidden');
+      }
 
       const params = new URLSearchParams({
         pagina, limite: 20,
+        busca: document.getElementById('filtro-cliente').value || '',
         dataInicio: document.getElementById('filtro-inicio').value || '',
         dataFim: document.getElementById('filtro-fim').value || ''
       });
@@ -123,12 +131,17 @@
       try {
         const dados = await apiGet(`/pedidos?${params}`);
         totalPaginas = dados.totalPaginas || 1;
-        document.getElementById('loading').classList.add('hidden');
+        if (!silencioso) document.getElementById('loading').classList.add('hidden');
 
         if (!dados.dados?.length) {
-          document.getElementById('vazio').classList.remove('hidden');
+          if (!silencioso) document.getElementById('vazio').classList.remove('hidden');
+          _ultimoHashPedidos = '';
           return;
         }
+
+        const novoHash = _hashPedidos(dados.dados);
+        if (silencioso && novoHash === _ultimoHashPedidos) return;
+        _ultimoHashPedidos = novoHash;
 
         document.getElementById('tabela-wrapper').classList.remove('hidden');
         document.getElementById('tbody').innerHTML = dados.dados.map(p => {
@@ -162,10 +175,10 @@
           document.getElementById('paginacao').classList.add('hidden');
         }
       } catch (e) {
-        toast(e.message, 'erro');
-        document.getElementById('loading').classList.add('hidden');
+        if (!silencioso) { toast(e.message, 'erro'); document.getElementById('loading').classList.add('hidden'); }
       }
     }
+    setInterval(() => carregarPedidos(true), 5000);
 
     async function verDetalhe(id) {
       document.getElementById('modal-titulo').textContent = `Pedido #${id}`;
@@ -185,13 +198,17 @@
           </div>
           <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:0.75rem;margin-bottom:0.75rem">
             ${(p.itens||[]).map(i => `
-              <div style="display:flex;justify-content:space-between;font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid rgba(255,255,255,0.04)">
-                <span>${i.nome_produto} <span style="color:var(--cinza-escuro)">(${i.quantidade}×)</span></span>
-                <span style="color:var(--verde)">${formatarDinheiro(i.subtotal)}</span>
+              <div style="padding:0.4rem 0;border-bottom:1px solid rgba(255,255,255,0.04)">
+                <div style="display:flex;justify-content:space-between;font-size:0.85rem">
+                  <span>${i.nome_produto} <span style="color:var(--cinza-escuro)">(${i.quantidade}×)</span></span>
+                  <span style="color:var(--verde)">${formatarDinheiro(i.subtotal)}</span>
+                </div>
+                ${i.observacoes ? `<div style="font-size:0.75rem;color:var(--cinza-medio);font-style:italic;margin-top:0.2rem">Obs: ${i.observacoes}</div>` : ''}
               </div>`).join('')}
           </div>
           ${p.desconto_percentual > 0 ? `<div style="display:flex;justify-content:space-between;font-size:0.88rem;color:var(--cinza-medio);margin-bottom:0.3rem"><span>Subtotal</span><span>${formatarDinheiro(p.subtotal)}</span></div><div style="display:flex;justify-content:space-between;font-size:0.88rem;color:var(--verde);margin-bottom:0.3rem"><span>Desconto ${p.desconto_percentual}%</span><span>−${formatarDinheiro(p.subtotal - p.total)}</span></div>` : ''}
-          <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;border-top:1px solid rgba(255,255,255,0.1);padding-top:0.5rem"><span>Total</span><span style="color:var(--verde)">${formatarDinheiro(p.total)}</span></div>`;
+          <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;border-top:1px solid rgba(255,255,255,0.1);padding-top:0.5rem"><span>Total</span><span style="color:var(--verde)">${formatarDinheiro(p.total)}</span></div>
+          ${p.observacoes ? `<div style="margin-top:0.75rem;padding:0.6rem;background:rgba(255,255,255,0.04);border-radius:var(--radius-sm);font-size:0.82rem"><div style="font-weight:700;margin-bottom:0.25rem">📝 Observações gerais</div><div style="color:var(--cinza-medio)">${p.observacoes}</div></div>` : ''}`;
       } catch(e) {
         document.getElementById('modal-conteudo').innerHTML = `<p style="color:var(--vermelho)">${e.message}</p>`;
       }
@@ -225,8 +242,29 @@
       }
     }
 
-    function abrirImpressao(id) {
-      window.open(`/print/pedido-impressao.html?id=${id}`, '_blank');
+    async function abrirImpressao(id) {
+      if (window.QZTray && window.QZTray.isLoaded()) {
+        try {
+          const p = await apiGet(`/pedidos/${id}`);
+          await window.QZTray.print(p);
+          return;
+        } catch (e) { /* fallback para iframe */ }
+      }
+      var iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:absolute;top:-9999px;left:0;width:80mm;height:1px;border:none;overflow:hidden;';
+      document.body.appendChild(iframe);
+      iframe.onload = function () {
+        setTimeout(function () {
+          try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } catch (e) {}
+          setTimeout(function () {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+          }, 5000);
+        }, 3000);
+      };
+      iframe.src = '/print/pedido-impressao.html?id=' + id;
     }
 
     function filtrar() { pagina = 1; carregarPedidos(); }

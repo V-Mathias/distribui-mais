@@ -39,14 +39,26 @@ router.get('/:id', isAutenticado, produtosController.buscarPorId);
 // PUT /api/produtos/:id — edita produto (apenas admin)
 router.put('/:id', isAdmin, produtosController.atualizar);
 
-// POST /api/produtos/sincronizar — sincroniza com Bling (apenas admin)
+// POST /api/produtos/sincronizar — inicia sync em background (apenas admin)
 router.post('/sincronizar', isAdmin, produtosController.sincronizarDoBling);
+
+// GET /api/produtos/sincronizar/status — consulta status da sync em andamento
+router.get('/sincronizar/status', isAdmin, produtosController.statusSync);
+
+// POST /api/produtos/sincronizar-imagens — baixa imagens em background (apenas admin)
+router.post('/sincronizar-imagens', isAdmin, produtosController.sincronizarImagens);
+
+// GET /api/produtos/sincronizar-imagens/status — consulta status da sync de imagens
+router.get('/sincronizar-imagens/status', isAdmin, produtosController.statusSyncImagens);
 
 // POST /api/produtos/:id/fotos — upload de foto (apenas admin)
 router.post('/:id/fotos', isAdmin, upload.single('foto'), produtosController.uploadFoto);
 
 // DELETE /api/produtos/:id/fotos/:fotoId — remove foto (apenas admin)
 router.delete('/:id/fotos/:fotoId', isAdmin, produtosController.removerFoto);
+
+// PATCH /api/produtos/bulk-status — ativa/desativa produtos em massa (apenas admin)
+router.patch('/bulk-status', isAdmin, produtosController.bulkAtualizarStatus);
 
 // PATCH /api/produtos/:id/fotos/ordem — reordena fotos (apenas admin)
 router.patch('/:id/fotos/ordem', isAdmin, produtosController.reordenarFotos);

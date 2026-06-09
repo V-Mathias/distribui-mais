@@ -5,16 +5,415 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <title>Distribui+ — Catálogo de Produtos</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=6">
+  <style>
+    /* ── Pills de categoria ─────────────────────────────────── */
+    .cat-pills-wrap {
+      background: var(--bg-card);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      position: sticky;
+      top: 62px;
+      z-index: 90;
+    }
+    .cat-pills {
+      display: flex;
+      gap: 0.45rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 0.55rem 1rem;
+    }
+    .cat-pills::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      background: transparent;
+      border: 1.5px solid rgba(255,255,255,0.18);
+      color: var(--cinza-medio);
+      border-radius: 20px;
+      padding: 0.28rem 0.85rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .cat-pill.ativo {
+      background: #F97316;
+      border-color: #F97316;
+      color: #fff;
+      font-weight: 700;
+    }
+    .cat-pill:not(.ativo):hover {
+      border-color: rgba(255,255,255,0.35);
+      color: #ddd;
+    }
+
+    /* ── Cards tema escuro — preço laranja ─────────────────── */
+    #grid-produtos .produto-preco { color: #F97316 !important; }
+
+    /* ── Badge de grupo (inline, não sobrepõe a foto) ───────── */
+    .grupo-badge {
+      display: inline-block;
+      background: #F97316;
+      color: #fff;
+      border-radius: 10px;
+      padding: 2px 8px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      margin-bottom: 0.2rem;
+      width: fit-content;
+    }
+
+    /* ── Mobile: card horizontal compacto (estilo delivery) ─── */
+    @media (max-width: 767px) {
+      /* Grid vira coluna única sem gap */
+      .produto-grid,
+      #grid-produtos {
+        grid-template-columns: 1fr !important;
+        gap: 0 !important;
+      }
+
+      /* Card: linha flex compacta, tema escuro, separador sutil */
+      .produto-card {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        max-height: 90px !important;
+        border-radius: 0 !important;
+        border: none !important;
+        border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+        background: var(--bg-card) !important;
+        padding: 10px 12px !important;
+        gap: 10px !important;
+        overflow: hidden !important;
+        box-shadow: none !important;
+        cursor: pointer;
+        position: relative;
+        transition: background 0.1s !important;
+      }
+      .produto-card:hover {
+        transform: none !important;
+        box-shadow: none !important;
+        border-color: rgba(255,255,255,0.07) !important;
+        background: rgba(255,255,255,0.04) !important;
+      }
+      .produto-card:active { background: rgba(255,255,255,0.08) !important; }
+
+      /* Foto 72×72 — zerar padding-top:100% que infla o quadrado */
+      .produto-foto-wrapper {
+        width: 72px !important;
+        height: 72px !important;
+        min-width: 72px !important;
+        min-height: 72px !important;
+        max-width: 72px !important;
+        max-height: 72px !important;
+        padding-top: 0 !important;
+        flex-shrink: 0 !important;
+        border-radius: 8px !important;
+        overflow: hidden !important;
+        position: relative !important;
+        background: rgba(255,255,255,0.06) !important;
+      }
+      .produto-foto-wrapper img {
+        position: absolute !important;
+        top: 0 !important; left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        display: block !important;
+      }
+      /* Placeholder centralizado dentro dos 72×72 */
+      .produto-foto-placeholder {
+        position: absolute !important;
+        top: 0 !important; left: 0 !important;
+        width: 72px !important;
+        height: 72px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 1.6rem !important;
+        transform: none !important;
+      }
+
+      /* Informações à direita da foto */
+      .produto-info {
+        flex: 1 !important;
+        min-width: 0 !important;
+        padding: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 2px !important;
+      }
+      .produto-nome {
+        font-size: 0.85rem !important;
+        font-weight: 700 !important;
+        color: var(--branco) !important;
+        white-space: normal !important;
+        display: -webkit-box !important;
+        -webkit-line-clamp: 2 !important;
+        -webkit-box-orient: vertical !important;
+        overflow: hidden !important;
+        line-height: 1.3 !important;
+        margin-bottom: 0 !important;
+      }
+      .produto-codigo {
+        font-size: 0.68rem !important;
+        color: var(--cinza-escuro) !important;
+        margin-bottom: 0 !important;
+      }
+      .produto-descricao { display: none !important; }
+      .produto-preco {
+        font-size: 0.9rem !important;
+        font-weight: 800 !important;
+        color: #F97316 !important;
+        margin-top: 2px !important;
+      }
+
+      /* Badge "no carrinho" reposicionado */
+      .produto-card > .produto-foto-wrapper > div[style*="position:absolute"] {
+        top: 4px !important; right: 4px !important;
+        font-size: 0.6rem !important;
+        padding: 1px 5px !important;
+      }
+
+      /* Esconder botão "Adicionar" de dentro do produto-info */
+      .produto-info .btn { display: none !important; }
+
+      /* Botão rápido "+" circulo laranja à direita */
+      .btn-quick-add {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 32px !important;
+        height: 32px !important;
+        border-radius: 50% !important;
+        background: #F97316 !important;
+        color: #fff !important;
+        border: none !important;
+        font-size: 1.25rem !important;
+        font-weight: 700 !important;
+        cursor: pointer !important;
+        flex-shrink: 0 !important;
+        line-height: 1 !important;
+        box-shadow: 0 2px 6px rgba(249,115,22,0.35) !important;
+      }
+      .btn-quick-add:active { opacity: 0.85 !important; transform: scale(0.92) !important; }
+
+      /* Botão seta para grupos */
+      .btn-grupo-seta {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 32px !important;
+        height: 32px !important;
+        border-radius: 50% !important;
+        background: #f0f0f0 !important;
+        color: #888 !important;
+        border: none !important;
+        font-size: 1rem !important;
+        cursor: pointer !important;
+        flex-shrink: 0 !important;
+      }
+
+      /* Badge de grupo menor no mobile */
+      .grupo-badge {
+        font-size: 0.6rem !important;
+        padding: 1px 5px !important;
+        margin-bottom: 1px !important;
+      }
+
+      /* Carrinho FAB oculto no mobile (está no bottom nav) */
+      .carrinho-fab { display: none !important; }
+
+      /* WhatsApp FAB oculto no mobile (está no bottom nav) */
+      .whatsapp-suporte-fab { display: none !important; }
+
+      /* Espaço no rodapé para o bottom nav não cobrir o último item */
+      .container { padding-bottom: 4.5rem; }
+
+      /* Carrinho como tela completa no mobile.
+         z-index: 390 (abaixo da nav em 400) — a nav permanece visível por cima do painel */
+      .carrinho-painel {
+        z-index: 390 !important;
+        overflow: hidden !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100vh !important;
+        border-left: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+      /* Overlay desnecessário em tela completa */
+      .carrinho-overlay { display: none !important; }
+
+      /* Scroll interno dos itens: min-height:0 é obrigatório em flex para overflow funcionar */
+      .carrinho-itens { min-height: 0 !important; }
+
+      /* Footer fixo na base; padding para ficar acima da barra de navegação */
+      .carrinho-footer {
+        flex-shrink: 0 !important;
+        padding-bottom: 4.5rem !important;
+      }
+
+      /* Header mobile: botão voltar visível, fechar X oculto */
+      .carrinho-mobile-voltar {
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.35rem !important;
+      }
+      .btn-fechar-carrinho { display: none !important; }
+    }
+
+    /* Desktop: ocultar elementos mobile */
+    @media (min-width: 768px) {
+      .cat-bottom-nav-mobile { display: none !important; }
+      .btn-quick-add { display: none; }
+      .btn-grupo-seta { display: none; }
+      .carrinho-mobile-voltar { display: none !important; }
+    }
+
+    .carrinho-mobile-voltar {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--branco);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      padding: 0;
+      line-height: 1;
+    }
+
+    /* ── Índice de categorias ─────────────────────────────── */
+    .indice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      padding: 1rem 1rem 5rem;
+    }
+    .cat-index-card {
+      position: relative;
+      height: 120px;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      background: rgba(255,255,255,0.06);
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s, opacity 0.12s;
+      user-select: none;
+    }
+    .cat-index-card:active { transform: scale(0.96); opacity: 0.82; }
+    .cat-index-card-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+    }
+    .cat-index-card-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.72) 100%);
+    }
+    .cat-index-card-nome {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding: 0.5rem 0.6rem;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      text-align: center;
+      line-height: 1.3;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+    }
+
+    /* ── Bottom sheet: modal de grupo ──────────────────────── */
+    @media (max-width: 767px) {
+      #modal-grupo.modal-overlay {
+        align-items: flex-end !important;
+        padding: 0 !important;
+        justify-content: stretch !important;
+      }
+      #modal-grupo .modal {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 85vh !important;
+        margin: 0 !important;
+        border-radius: 18px 18px 0 0 !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+        padding: 0 !important;
+      }
+      /* Handle visual */
+      #modal-grupo .modal::before {
+        content: '';
+        display: block;
+        width: 40px; height: 4px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 2px;
+        margin: 10px auto 0;
+        flex-shrink: 0;
+      }
+      #modal-grupo .modal-header {
+        padding: 0.75rem 1rem 0.6rem !important;
+        border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+        flex-shrink: 0 !important;
+      }
+      /* Esconder o "Escolha a variação" no mobile — fica no header */
+      #modal-grupo .modal > p { display: none !important; }
+      #modal-grupo-produtos {
+        overflow-y: auto !important;
+        flex: 1 !important;
+        padding: 0.5rem 1rem 1.5rem !important;
+        margin-bottom: 0 !important;
+        gap: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+      }
+    }
+
+    /* ── Bottom navigation mobile ───────────────────────────── */
+    .cat-bottom-nav-mobile {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--bg-card);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      z-index: 400;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.25);
+    }
+    .cat-bn-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5rem 0;
+      color: var(--cinza-medio);
+      text-decoration: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      gap: 0.12rem;
+      font-size: 0.65rem;
+      font-weight: 500;
+      transition: color 0.12s;
+    }
+    .cat-bn-item.ativo { color: #F97316; }
+    .cat-bn-item:not(.ativo):hover { color: #ccc; }
+    .cat-bn-item svg { display: block; }
+  </style>
 </head>
 <body>
 
   <!-- Cabeçalho -->
   <header class="header">
-    <div class="header-logo">
+    <a href="/catalogo.html" class="header-logo" style="text-decoration:none">
       <img src="assets/logo/distribui-mais-logo.png" alt="Distribui+" onerror="this.style.display='none'">
       <span class="header-logo-texto">Distribui<span>+</span></span>
-    </div>
+    </a>
     <nav class="header-nav">
       <a href="catalogo.html" class="ativo">📦 Catálogo</a>
       <a href="historico.html">📋 Meus Pedidos</a>
@@ -25,10 +424,19 @@
     </div>
   </header>
 
-  <div class="container">
-    <h1 class="page-title">Catálogo de Produtos</h1>
+  <!-- Pills de categoria (sticky abaixo do header) — oculto até entrar em uma categoria -->
+  <div class="cat-pills-wrap hidden" id="cat-pills-wrap">
+    <div class="cat-pills" id="cat-pills"></div>
+  </div>
 
-    <!-- Barra de busca e filtros -->
+  <!-- Índice de categorias (tela inicial) -->
+  <div id="indice-categorias">
+    <div id="indice-loading" style="display:flex;justify-content:center;align-items:center;padding:3rem"><div class="spinner"></div></div>
+    <div class="indice-grid hidden" id="indice-grid"></div>
+  </div>
+
+  <div class="container hidden" id="cat-conteudo">
+    <!-- Barra de busca -->
     <div class="filtros-bar">
       <div class="input-busca">
         <input
@@ -39,23 +447,22 @@
           oninput="buscarProdutos()"
         >
       </div>
-      <select id="filtro-categoria" class="form-control" style="width:auto" onchange="filtrarCategoria()">
-        <option value="">Todas as categorias</option>
-      </select>
       <span id="total-produtos" class="text-cinza" style="font-size:0.85rem"></span>
     </div>
 
-    <!-- Info da tabela de preço do cliente logado -->
+    <!-- Info da tabela de preço -->
     <div id="info-preco" style="margin-bottom:1rem;font-size:0.85rem;color:var(--cinza-medio)"></div>
 
-    <!-- Grid de produtos -->
+    <!-- Loading -->
     <div id="loading-produtos" class="loading-wrapper">
       <div class="spinner"></div>
       <span>Carregando produtos...</span>
     </div>
 
+    <!-- Grid de produtos + grupos -->
     <div id="grid-produtos" class="produto-grid hidden"></div>
 
+    <!-- Vazio -->
     <div id="estado-vazio" class="estado-vazio hidden">
       <div class="estado-vazio-icon">📦</div>
       <h3>Nenhum produto encontrado</h3>
@@ -72,10 +479,48 @@
     <span class="carrinho-badge" id="carrinho-badge" style="display:none">0</span>
   </button>
 
+  <!-- Bottom navigation mobile -->
+  <nav class="cat-bottom-nav-mobile">
+    <a href="catalogo.html" class="cat-bn-item ativo" id="bn-catalogo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+        <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+      </svg>
+      <span>Catálogo</span>
+    </a>
+    <a href="historico.html" class="cat-bn-item">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <line x1="8" y1="8" x2="16" y2="8"/>
+        <line x1="8" y1="12" x2="16" y2="12"/>
+        <line x1="8" y1="16" x2="12" y2="16"/>
+      </svg>
+      <span>Meus Pedidos</span>
+    </a>
+    <button class="cat-bn-item" id="bn-carrinho" onclick="abrirCarrinho()" style="position:relative">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+      </svg>
+      <span class="carrinho-badge" id="carrinho-badge-nav" style="position:absolute;top:2px;right:18px;display:none;min-width:16px;height:16px;font-size:0.62rem;padding:0 3px">0</span>
+      <span>Carrinho</span>
+    </button>
+    <a href="https://wa.me/5511966697771" target="_blank" class="cat-bn-item">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="#25d366">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+      </svg>
+      <span>Suporte</span>
+    </a>
+  </nav>
+
   <!-- Painel lateral do carrinho -->
   <div class="carrinho-overlay" id="carrinho-overlay" onclick="fecharCarrinho()"></div>
   <div class="carrinho-painel" id="carrinho-painel">
     <div class="carrinho-header">
+      <button class="carrinho-mobile-voltar" onclick="fecharCarrinho()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        Voltar
+      </button>
       <h3>🛒 Carrinho</h3>
       <button class="btn-fechar-carrinho" onclick="fecharCarrinho()">✕</button>
     </div>
@@ -95,12 +540,8 @@
         <h2 class="modal-titulo" id="modal-produto-nome">Produto</h2>
         <button class="btn-fechar-modal" onclick="fecharModalProduto()">✕</button>
       </div>
-
-      <!-- Galeria de fotos -->
       <div id="modal-produto-fotos" style="margin-bottom:1.25rem"></div>
-
       <div id="modal-produto-info"></div>
-
       <div class="modal-acoes">
         <div style="display:flex;align-items:center;gap:0.5rem">
           <button class="qty-btn" onclick="alterarQtdModal(-1)" style="width:36px;height:36px;font-size:1.2rem">−</button>
@@ -114,10 +555,35 @@
     </div>
   </div>
 
+  <!-- Modal de grupo de produtos -->
+  <div id="modal-grupo" class="modal-overlay hidden">
+    <div class="modal" style="max-width:700px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;padding:0">
+      <div class="modal-header" style="flex-shrink:0">
+        <div>
+          <h2 class="modal-titulo" id="modal-grupo-nome">Grupo</h2>
+          <div id="modal-grupo-desc" style="font-size:0.82rem;color:var(--cinza-medio)"></div>
+        </div>
+        <button class="btn-fechar-modal" onclick="fecharModalGrupo()">✕</button>
+      </div>
+      <p style="font-size:0.85rem;color:var(--cinza-medio);margin:0.5rem 1.5rem 0;flex-shrink:0">Escolha as variações desejadas:</p>
+      <div id="modal-grupo-produtos" style="flex:1;overflow-y:auto;padding:0.25rem 1.5rem 0.5rem;display:flex;flex-direction:column;gap:0"></div>
+      <div style="flex-shrink:0;padding:0.875rem 1.5rem;border-top:1px solid rgba(255,255,255,0.08)">
+        <button id="btn-adicionar-grupo" class="btn btn-full" onclick="adicionarGrupoAoCarrinho()" disabled
+          style="background:var(--verde);border-color:var(--verde);color:#fff;font-weight:700;padding:0.75rem;opacity:0.45;transition:opacity 0.15s,background 0.15s">
+          🛒 Adicionar ao Carrinho
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WhatsApp FAB (desktop only — no mobile está no bottom nav) -->
+  <a class="whatsapp-suporte-fab acima-carrinho" href="https://wa.me/5511966697771?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20com%20meu%20pedido." target="_blank" title="Falar com suporte">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+  </a>
+
   <script src="js/api.js"></script>
   <script src="js/carrinho.js"></script>
   <script>
-    // Verifica autenticação
     if (!exigirLogin()) { throw new Error('Não autorizado'); }
     if (isAdmin()) { window.location.href = '/admin/dashboard.html'; }
 
@@ -125,16 +591,20 @@
     atualizarBadgeCarrinho();
 
     const usuario = getUsuario();
-    let paginaAtual = 1;
-    let totalPaginas = 1;
+    let paginaAtual      = 1;
+    let totalPaginas     = 1;
     let produtoAtualModal = null;
-    let qtdModal = 1;
-    let timeoutBusca = null;
+    let qtdModal         = 1;
+    let timeoutBusca     = null;
+    let categoriaAtualId = '';
+    let qtdGrupo = {};
+    let grupoItensAtual = [];
+    let telaAtual = 'indice';
 
-    // Exibe info da tabela de preço
+    // Info tabela de preço
     if (usuario) {
       const infoEl = document.getElementById('info-preco');
-      const forma = getFormaPagamento(usuario.formaPagamento);
+      const forma  = getFormaPagamento(usuario.formaPagamento);
       let texto = `Tabela de preços: <strong>${usuario.tabelaPrecoNome || 'Padrão'}</strong>`;
       if (forma && forma.desconto > 0) {
         texto += ` &nbsp;|&nbsp; Forma de pagamento: <strong style="color:var(--verde)">${forma.label} (${forma.desconto}% de desconto)</strong>`;
@@ -144,39 +614,139 @@
       infoEl.innerHTML = texto;
     }
 
-    // Carrega categorias no filtro
+    // ── Navegação entre índice e categorias ──────────────────
+    function mostrarIndice() {
+      document.getElementById('indice-categorias').style.display = '';
+      document.getElementById('cat-pills-wrap').classList.add('hidden');
+      document.getElementById('cat-conteudo').classList.add('hidden');
+      categoriaAtualId = '';
+      telaAtual = 'indice';
+    }
+
+    function mostrarCategoria(id, nome) {
+      document.getElementById('indice-categorias').style.display = 'none';
+      document.getElementById('cat-pills-wrap').classList.remove('hidden');
+      document.getElementById('cat-conteudo').classList.remove('hidden');
+      if (telaAtual === 'indice') {
+        history.pushState({ tela: 'categoria', categoriaId: id, categoriaNome: nome }, '');
+      } else {
+        history.replaceState({ tela: 'categoria', categoriaId: id, categoriaNome: nome }, '');
+      }
+      telaAtual = 'categoria';
+      selecionarCategoria(id);
+    }
+
+    function voltarIndice() {
+      history.back();
+    }
+
+    window.addEventListener('popstate', e => {
+      if (!e.state || e.state.tela === 'indice') {
+        mostrarIndice();
+      } else if (e.state.tela === 'categoria') {
+        document.getElementById('indice-categorias').style.display = 'none';
+        document.getElementById('cat-pills-wrap').classList.remove('hidden');
+        document.getElementById('cat-conteudo').classList.remove('hidden');
+        telaAtual = 'categoria';
+        selecionarCategoria(e.state.categoriaId);
+      }
+    });
+
+    // ── Categorias (pills + índice) ───────────────────────────
     async function carregarCategorias() {
       try {
-        const cats = await apiGet('/categorias');
-        if (!cats.length) return;
-        const sel = document.getElementById('filtro-categoria');
-        cats.forEach(c => {
-          const opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = c.nome;
-          sel.appendChild(opt);
+        const cats = await apiGet('/categorias?somenteComProdutos=true');
+        document.getElementById('indice-loading').style.display = 'none';
+
+        if (!cats.length) { mostrarIndice(); return; }
+
+        const pills = document.getElementById('cat-pills');
+        const pais  = cats.filter(c => !c.categoria_pai);
+        const lista = pais.length ? pais : cats;
+
+        // Botão voltar nas pills
+        const voltarBtn = document.createElement('button');
+        voltarBtn.className = 'cat-pill';
+        voltarBtn.textContent = '← Categorias';
+        voltarBtn.style.cssText = 'border-color:rgba(255,255,255,0.3);flex-shrink:0';
+        voltarBtn.onclick = voltarIndice;
+        pills.appendChild(voltarBtn);
+
+        // Pills de categoria
+        lista.forEach(c => {
+          const btn = document.createElement('button');
+          btn.className   = 'cat-pill';
+          btn.dataset.id  = c.id;
+          btn.textContent = c.nome;
+          btn.onclick     = () => mostrarCategoria(c.id, c.nome);
+          pills.appendChild(btn);
         });
+
+        // Grade do índice
+        const grid = document.getElementById('indice-grid');
+        grid.innerHTML = lista.map(c => `
+          <div class="cat-index-card" onclick="mostrarCategoria(${c.id}, '${c.nome.replace(/'/g, "\\'")}')">
+            <div class="cat-index-card-bg" id="cat-index-bg-${c.id}"></div>
+            <div class="cat-index-card-overlay"></div>
+            <div class="cat-index-card-nome">${c.nome}</div>
+          </div>`).join('');
+        grid.classList.remove('hidden');
+
+        mostrarIndice();
+
+        // Carrega foto de fundo de cada categoria
+        lista.forEach(c => carregarFotoIndice(c.id));
+      } catch {
+        document.getElementById('indice-loading').style.display = 'none';
+        mostrarIndice();
+      }
+    }
+
+    async function carregarFotoIndice(categoriaId) {
+      try {
+        // Tenta produto não-agrupado primeiro
+        const dados = await apiGet(`/produtos?pagina=1&limite=10&ativo=true&categoriaId=${categoriaId}`);
+        for (const p of (dados.dados || [])) {
+          const foto = p.fotos?.[0] ? `/uploads/produtos/${p.fotos[0].filename}` : (p.foto_url || null);
+          if (foto) {
+            const el = document.getElementById(`cat-index-bg-${categoriaId}`);
+            if (el) el.style.backgroundImage = `url('${foto}')`;
+            return;
+          }
+        }
+        // Fallback: tenta grupos da categoria
+        const grupos = await apiGet(`/grupos/catalogo?categoriaId=${categoriaId}`).catch(() => []);
+        for (const g of (grupos || [])) {
+          const foto = g.foto_filename_principal
+            ? `/uploads/produtos/${g.foto_filename_principal}`
+            : (g.foto_principal || null);
+          if (foto) {
+            const el = document.getElementById(`cat-index-bg-${categoriaId}`);
+            if (el) el.style.backgroundImage = `url('${foto}')`;
+            return;
+          }
+        }
       } catch { /* silencioso */ }
     }
 
-    function filtrarCategoria() {
+    function selecionarCategoria(id) {
+      categoriaAtualId = id;
+      document.querySelectorAll('.cat-pill').forEach(p =>
+        p.classList.toggle('ativo', String(p.dataset.id) === String(id))
+      );
       paginaAtual = 1;
       carregarProdutos();
     }
 
-    // Busca com debounce
+    // ── Busca com debounce ────────────────────────────────────
     function buscarProdutos() {
       clearTimeout(timeoutBusca);
-      timeoutBusca = setTimeout(() => {
-        paginaAtual = 1;
-        carregarProdutos();
-      }, 350);
+      timeoutBusca = setTimeout(() => { paginaAtual = 1; carregarProdutos(); }, 350);
     }
 
-    // Carrega produtos da API
+    // ── Carrega produtos + grupos ─────────────────────────────
     async function carregarProdutos() {
       const busca = document.getElementById('busca-produto').value;
-      const categoriaId = document.getElementById('filtro-categoria').value;
 
       document.getElementById('loading-produtos').classList.remove('hidden');
       document.getElementById('grid-produtos').classList.add('hidden');
@@ -184,17 +754,32 @@
       document.getElementById('paginacao').classList.add('hidden');
 
       try {
-        const params = new URLSearchParams({ pagina: paginaAtual, limite: 24, busca, ativo: 'true', categoriaId });
-        const dados = await apiGet(`/produtos?${params}`);
+        const params = new URLSearchParams({
+          pagina: paginaAtual,
+          limite: 24,
+          busca,
+          ativo: 'true',
+          categoriaId: categoriaAtualId
+        });
+
+        // Busca grupos apenas na primeira página e sem texto de busca
+        const [grupos, dados] = await Promise.all([
+          (busca || paginaAtual > 1)
+            ? Promise.resolve([])
+            : apiGet(`/grupos/catalogo?categoriaId=${categoriaAtualId}`).catch(() => []),
+          apiGet(`/produtos?${params}`)
+        ]);
 
         totalPaginas = dados.totalPaginas || 1;
-        document.getElementById('total-produtos').textContent =
-          `${dados.total} produto${dados.total !== 1 ? 's' : ''} encontrado${dados.total !== 1 ? 's' : ''}`;
 
-        if (!dados.dados || dados.dados.length === 0) {
+        const totalItens = (dados.total || 0) + (paginaAtual === 1 ? grupos.length : 0);
+        document.getElementById('total-produtos').textContent =
+          `${totalItens} ${totalItens !== 1 ? 'itens' : 'item'} encontrado${totalItens !== 1 ? 's' : ''}`;
+
+        if ((!dados.dados || dados.dados.length === 0) && !grupos.length) {
           document.getElementById('estado-vazio').classList.remove('hidden');
         } else {
-          renderizarGrid(dados.dados);
+          renderizarGrid(dados.dados || [], grupos);
           document.getElementById('grid-produtos').classList.remove('hidden');
           if (totalPaginas > 1) {
             renderizarPaginacao();
@@ -209,20 +794,44 @@
       }
     }
 
-    // Renderiza o grid de produtos
-    function renderizarGrid(produtos) {
-      const grid = document.getElementById('grid-produtos');
-      grid.innerHTML = produtos.map(p => {
-        const foto = p.fotos?.[0] ? `/uploads/produtos/${p.fotos[0].filename}` : (p.foto_url || null);
-        const noCarrinho = getCarrinho().find(i => i.produtoId === p.id);
+    // ── Renderiza grid: grupos no topo + produtos ─────────────
+    function renderizarGrid(produtos, grupos) {
+      const grid     = document.getElementById('grid-produtos');
+      const carrinho = getCarrinho();
 
+      const htmlGrupos = (grupos || []).map(g => {
+        const foto = g.foto_filename_principal
+          ? `/uploads/produtos/${g.foto_filename_principal}`
+          : (g.foto_principal || null);
+        return `
+          <div class="produto-card" style="cursor:pointer" onclick="abrirModalGrupo(${g.id})">
+            <div class="produto-foto-wrapper">
+              ${foto
+                ? `<img src="${foto}" alt="${g.nome}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=produto-foto-placeholder>🗂️</div>'">`
+                : '<div class="produto-foto-placeholder">🗂️</div>'}
+            </div>
+            <div class="produto-info">
+              <span class="grupo-badge">${g.total_produtos} variações</span>
+              <div class="produto-nome">${g.nome}</div>
+              ${g.descricao ? `<div class="produto-descricao">${g.descricao}</div>` : ''}
+              <div class="produto-preco">${formatarDinheiro(g.preco_minimo)}</div>
+              <button class="btn btn-primary btn-full btn-sm" style="margin-top:0.75rem">
+                Ver variações →
+              </button>
+            </div>
+            <button class="btn-grupo-seta" onclick="event.stopPropagation();abrirModalGrupo(${g.id})" title="Ver variações">›</button>
+          </div>`;
+      });
+
+      const htmlProdutos = (produtos || []).map(p => {
+        const foto       = p.fotos?.[0] ? `/uploads/produtos/${p.fotos[0].filename}` : (p.foto_url || null);
+        const noCarrinho = carrinho.find(i => i.produtoId === p.id);
         return `
           <div class="produto-card" onclick="abrirModalProduto(${p.id})">
             <div class="produto-foto-wrapper">
               ${foto
                 ? `<img src="${foto}" alt="${p.nome}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=produto-foto-placeholder>📦</div>'">`
-                : '<div class="produto-foto-placeholder">📦</div>'
-              }
+                : '<div class="produto-foto-placeholder">📦</div>'}
               ${noCarrinho ? `<div style="position:absolute;top:8px;right:8px;background:var(--verde);color:#fff;border-radius:20px;padding:2px 8px;font-size:0.72rem;font-weight:700">${noCarrinho.quantidade} no carrinho</div>` : ''}
             </div>
             <div class="produto-info">
@@ -235,43 +844,133 @@
                 + Adicionar
               </button>
             </div>
+            <button class="btn-quick-add"
+              onclick="event.stopPropagation(); adicionarRapido(${p.id})"
+              title="Adicionar ao carrinho">+</button>
           </div>`;
-      }).join('');
+      });
+
+      grid.innerHTML = [...htmlGrupos, ...htmlProdutos].join('');
     }
 
-    // Adiciona produto rápido (1 unidade)
+    // ── Modal grupo ───────────────────────────────────────────
+    async function abrirModalGrupo(grupoId) {
+      qtdGrupo = {};
+      grupoItensAtual = [];
+      document.getElementById('modal-grupo-nome').textContent = 'Carregando...';
+      document.getElementById('modal-grupo-desc').textContent = '';
+      document.getElementById('modal-grupo-produtos').innerHTML =
+        '<div style="text-align:center;padding:1.5rem"><div class="spinner"></div></div>';
+      atualizarBtnGrupo();
+      document.getElementById('modal-grupo').classList.remove('hidden');
+
+      try {
+        const grupo = await apiGet(`/grupos/${grupoId}`);
+        document.getElementById('modal-grupo-nome').textContent = grupo.nome;
+        document.getElementById('modal-grupo-desc').textContent = grupo.descricao || '';
+
+        grupoItensAtual = grupo.itens || [];
+        const carrinho = getCarrinho();
+        grupoItensAtual.forEach(item => {
+          const noCarrinho = carrinho.find(i => i.produtoId === item.produto_id);
+          qtdGrupo[item.produto_id] = noCarrinho ? noCarrinho.quantidade : 0;
+        });
+
+        document.getElementById('modal-grupo-produtos').innerHTML = grupoItensAtual.map(item => {
+          const foto = item.fotos?.[0] ? `/uploads/produtos/${item.fotos[0].filename}` : (item.foto_url || null);
+          const qtd  = qtdGrupo[item.produto_id] || 0;
+          return `
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+            ${foto
+              ? `<img src="${foto}" alt="${item.nome}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;flex-shrink:0" onerror="this.outerHTML='<div style=width:60px;height:60px;background:rgba(255,255,255,0.06);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0>📦</div>'">`
+              : `<div style="width:60px;height:60px;background:rgba(255,255,255,0.06);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0">📦</div>`}
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:0.88rem;color:var(--branco);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${item.nome}</div>
+              ${item.codigo ? `<div style="font-size:0.7rem;color:var(--cinza-escuro)">${item.codigo}</div>` : ''}
+              <div style="font-size:0.92rem;font-weight:800;color:#F97316;margin-top:2px">${formatarDinheiro(item.preco_base)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+              <button onclick="alterarQtdGrupo(${item.produto_id}, -1)" style="width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:var(--branco);font-size:1.1rem;cursor:pointer;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center">−</button>
+              <span id="qtd-grupo-${item.produto_id}" style="min-width:24px;text-align:center;font-weight:700;font-size:0.95rem">${qtd}</span>
+              <button onclick="alterarQtdGrupo(${item.produto_id}, 1)" style="width:28px;height:28px;border-radius:50%;background:#F97316;border:none;color:#fff;font-size:1.1rem;cursor:pointer;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center">+</button>
+            </div>
+          </div>`;
+        }).join('');
+
+        atualizarBtnGrupo();
+      } catch (erro) {
+        toast(erro.message, 'erro');
+        fecharModalGrupo();
+      }
+    }
+
+    function fecharModalGrupo() {
+      document.getElementById('modal-grupo').classList.add('hidden');
+      qtdGrupo = {};
+      grupoItensAtual = [];
+    }
+
+    function alterarQtdGrupo(produtoId, delta) {
+      qtdGrupo[produtoId] = Math.max(0, (qtdGrupo[produtoId] || 0) + delta);
+      const el = document.getElementById(`qtd-grupo-${produtoId}`);
+      if (el) el.textContent = qtdGrupo[produtoId];
+      atualizarBtnGrupo();
+    }
+
+    function atualizarBtnGrupo() {
+      const btn = document.getElementById('btn-adicionar-grupo');
+      if (!btn) return;
+      const temAlgum = Object.values(qtdGrupo).some(q => q > 0);
+      btn.disabled = !temAlgum;
+      btn.style.opacity = temAlgum ? '1' : '0.45';
+    }
+
+    function adicionarGrupoAoCarrinho() {
+      let adicionados = 0;
+      grupoItensAtual.forEach(item => {
+        const qtd = qtdGrupo[item.produto_id] || 0;
+        if (qtd > 0) {
+          adicionarAoCarrinho({ id: item.produto_id, nome: item.nome, preco_base: item.preco_base, foto_url: item.foto_url || '', codigo: item.codigo || '' }, qtd);
+          adicionados++;
+        }
+      });
+      atualizarBadgeCarrinho();
+      fecharModalGrupo();
+      carregarProdutos();
+      if (adicionados > 0) {
+        toast(`${adicionados} variação${adicionados !== 1 ? 'ões' : ''} adicionada${adicionados !== 1 ? 's' : ''} ao carrinho!`);
+      }
+    }
+
+    // ── Adicionar rápido (1 unidade) ──────────────────────────
     function adicionarRapido(produtoId) {
-      // Busca produto no DOM (pelo dataset que foi carregado)
       apiGet(`/produtos/${produtoId}`).then(produto => {
         adicionarAoCarrinho(produto, 1);
         atualizarBadgeCarrinho();
-        carregarProdutos(); // Atualiza badge no card
+        carregarProdutos();
         toast(`${produto.nome} adicionado ao carrinho!`);
       }).catch(e => toast(e.message, 'erro'));
     }
 
-    // Abre modal de detalhe do produto
+    // ── Modal produto ─────────────────────────────────────────
     async function abrirModalProduto(produtoId) {
       qtdModal = 1;
       document.getElementById('modal-qtd').textContent = 1;
       document.getElementById('modal-produto-nome').textContent = 'Carregando...';
       document.getElementById('modal-produto-fotos').innerHTML = '';
-      document.getElementById('modal-produto-info').innerHTML = '';
+      document.getElementById('modal-produto-info').innerHTML  = '';
       document.getElementById('modal-produto').classList.remove('hidden');
 
       try {
         const produto = await apiGet(`/produtos/${produtoId}`);
         produtoAtualModal = produto;
-
         document.getElementById('modal-produto-nome').textContent = produto.nome;
 
-        // Galeria de fotos
-        if (produto.fotos && produto.fotos.length > 0) {
+        if (produto.fotos?.length) {
           document.getElementById('modal-produto-fotos').innerHTML = `
             <div style="display:flex;gap:0.5rem;overflow-x:auto;padding-bottom:0.5rem">
               ${produto.fotos.map(f => `
-                <img src="/uploads/produtos/${f.filename}"
-                     alt="${produto.nome}"
+                <img src="/uploads/produtos/${f.filename}" alt="${produto.nome}"
                      style="height:200px;width:200px;object-fit:cover;border-radius:var(--radius-sm);flex-shrink:0;cursor:pointer"
                      onclick="verFotoGrande(this.src)"
                      onerror="this.style.display='none'">`).join('')}
@@ -282,7 +981,6 @@
           ${produto.codigo ? `<p style="font-size:0.82rem;color:var(--cinza-escuro);margin-bottom:0.5rem">Código: ${produto.codigo}</p>` : ''}
           ${produto.descricao ? `<p style="color:var(--cinza-medio);font-size:0.9rem;margin-bottom:1rem">${produto.descricao}</p>` : ''}
           <div style="font-size:1.5rem;font-weight:800;color:var(--verde)">${formatarDinheiro(produto.preco_base)}</div>`;
-
       } catch (erro) {
         toast(erro.message, 'erro');
         fecharModalProduto();
@@ -308,15 +1006,22 @@
       toast(`${produtoAtualModal.nome} (${qtdModal}×) adicionado ao carrinho!`);
     }
 
+    function verFotoGrande(src) {
+      const lb = document.getElementById('lightbox');
+      if (!lb) return;
+      document.getElementById('lightbox-img').src = src;
+      lb.style.display = 'flex';
+    }
+
     function irParaPedido() {
-      if (getCarrinho().length === 0) {
+      if (!getCarrinho().length) {
         toast('Adicione produtos ao carrinho primeiro.', 'aviso');
         return;
       }
       window.location.href = '/pedido.html';
     }
 
-    // Renderiza paginação
+    // ── Paginação ─────────────────────────────────────────────
     function renderizarPaginacao() {
       const el = document.getElementById('paginacao');
       let html = `<button class="paginacao-btn" onclick="mudarPagina(${paginaAtual-1})" ${paginaAtual===1?'disabled':''}>‹</button>`;
@@ -338,14 +1043,45 @@
       window.scrollTo(0, 0);
     }
 
-    // Fecha modal clicando fora
-    document.getElementById('modal-produto').addEventListener('click', function(e) {
-      if (e.target === this) fecharModalProduto();
-    });
+    // Fecha modais clicando fora
+    document.getElementById('modal-produto').addEventListener('click', function(e) { if (e.target === this) fecharModalProduto(); });
+    document.getElementById('modal-grupo').addEventListener('click',   function(e) { if (e.target === this) fecharModalGrupo(); });
 
-    // Inicializa
+    // Lightbox
+    const lightboxEl = document.createElement('div');
+    lightboxEl.id = 'lightbox';
+    lightboxEl.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:600;align-items:center;justify-content:center';
+    lightboxEl.onclick = () => { lightboxEl.style.display = 'none'; };
+    lightboxEl.innerHTML = '<img id="lightbox-img" src="" alt="" style="max-width:94vw;max-height:90vh;object-fit:contain;border-radius:8px">';
+    document.body.appendChild(lightboxEl);
+
+    // ── Ativo do carrinho no bottom nav ───────────────────────
+    var _origAbrir  = abrirCarrinho;
+    var _origFechar = fecharCarrinho;
+    abrirCarrinho = async function () {
+      var bnCat  = document.getElementById('bn-catalogo');
+      var bnCart = document.getElementById('bn-carrinho');
+      if (bnCat)  bnCat.classList.remove('ativo');
+      if (bnCart) bnCart.classList.add('ativo');
+      return _origAbrir.call(this);
+    };
+    fecharCarrinho = function () {
+      var bnCart = document.getElementById('bn-carrinho');
+      var bnCat  = document.getElementById('bn-catalogo');
+      if (bnCart) bnCart.classList.remove('ativo');
+      if (bnCat)  bnCat.classList.add('ativo');
+      return _origFechar.call(this);
+    };
+
+    // ── Init ──────────────────────────────────────────────────
+    history.replaceState({ tela: 'indice' }, '');
     carregarCategorias();
-    carregarProdutos();
+
+    // Abre carrinho automaticamente se vier de outra página via #carrinho
+    if (window.location.hash === '#carrinho') {
+      history.replaceState({ tela: 'indice' }, '', '/catalogo.html');
+      setTimeout(abrirCarrinho, 400);
+    }
   </script>
 </body>
 </html>

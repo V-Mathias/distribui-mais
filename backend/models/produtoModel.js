@@ -31,7 +31,7 @@ async function buscarPorBlingId(blingId) {
 }
 
 // Lista produtos ativos com fotos
-async function listar({ pagina = 1, limite = 50, busca = '', ativo = true, categoriaId = null } = {}) {
+async function listar({ pagina = 1, limite = 50, busca = '', ativo = true, categoriaId = null, somenteComCategoria = false, excluirGrupos = false } = {}) {
   const offset = (pagina - 1) * limite;
   const params = [];
   let where = 'WHERE 1=1';
@@ -47,6 +47,12 @@ async function listar({ pagina = 1, limite = 50, busca = '', ativo = true, categ
   if (categoriaId) {
     params.push(parseInt(categoriaId));
     where += ` AND p.categoria_id = $${params.length}`;
+  }
+  if (somenteComCategoria) {
+    where += ` AND p.categoria_id IS NOT NULL`;
+  }
+  if (excluirGrupos) {
+    where += ` AND p.id NOT IN (SELECT gpi.produto_id FROM grupo_produto_itens gpi JOIN grupos_produtos gp ON gp.id = gpi.grupo_id WHERE gp.ativo = true)`;
   }
 
   params.push(limite, offset);
@@ -86,19 +92,20 @@ async function listar({ pagina = 1, limite = 50, busca = '', ativo = true, categ
 // Cria ou atualiza produto (upsert por bling_id)
 async function upsert(dados) {
   const resultado = await db.query(
-    `INSERT INTO produtos (bling_id, nome, descricao, codigo, preco_base, foto_url, categoria_id, ativo, sincronizado_em)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+    `INSERT INTO produtos (bling_id, nome, descricao, codigo, preco_base, foto_url, categoria_id, ativo, bling_foto_link, sincronizado_em)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP)
      ON CONFLICT (bling_id) DO UPDATE SET
        nome = EXCLUDED.nome,
        descricao = EXCLUDED.descricao,
        codigo = EXCLUDED.codigo,
        preco_base = EXCLUDED.preco_base,
        foto_url = COALESCE(EXCLUDED.foto_url, produtos.foto_url),
-       categoria_id = COALESCE(EXCLUDED.categoria_id, produtos.categoria_id),
+       categoria_id = EXCLUDED.categoria_id,
+       bling_foto_link = COALESCE(EXCLUDED.bling_foto_link, produtos.bling_foto_link),
        sincronizado_em = CURRENT_TIMESTAMP,
        atualizado_em = CURRENT_TIMESTAMP
      RETURNING *`,
-    [dados.blingId, dados.nome, dados.descricao || null, dados.codigo || null, dados.precoBase || 0, dados.fotoUrl || null, dados.categoriaId || null, true]
+    [dados.blingId, dados.nome, dados.descricao ?? null, dados.codigo ?? null, dados.precoBase || 0, dados.fotoUrl ?? null, dados.categoriaId ?? null, true, dados.blingFotoLink ?? null]
   );
   return resultado.rows[0];
 }
@@ -180,12 +187,23 @@ async function listarFotos(produtoId) {
   return resultado.rows;
 }
 
+// Ativa ou desativa um conjunto de produtos por IDs
+async function bulkAtualizarAtivo(ids, ativo) {
+  if (!ids.length) return 0;
+  const resultado = await db.query(
+    `UPDATE produtos SET ativo = $1, atualizado_em = CURRENT_TIMESTAMP WHERE id = ANY($2::int[])`,
+    [ativo, ids]
+  );
+  return resultado.rowCount;
+}
+
 module.exports = {
   buscarPorId,
   buscarPorBlingId,
   listar,
   upsert,
   atualizar,
+  bulkAtualizarAtivo,
   adicionarFoto,
   removerFoto,
   reordenarFotos,
